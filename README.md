@@ -7,4 +7,9 @@
 - 部署：本机优先，预留 VPS 迁移
 - 状态：规划阶段
 
-完整的产品范围、架构、数据模型与里程碑见 **[PLAN.md](./PLAN.md)**。
+## 文档
+
+- [PLAN.md](./PLAN.md) — 产品范围、数据模型与里程碑
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — 技术架构与协作流程总览
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — 分支、提交、PR 与合并规则
+- [docs/WORKFLOW.md](./docs/WORKFLOW.md) — 一个任务从头到尾的操作步骤
