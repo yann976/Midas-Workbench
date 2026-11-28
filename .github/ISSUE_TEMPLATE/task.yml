@@ -1,0 +1,55 @@
+name: 开发任务
+description: 为一个可交付的开发任务创建 Issue
+title: "[Task] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量写清楚「做什么」和「怎么算做完」。任务越小，PR 越容易验收。
+
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标
+      description: 一句话说明要完成什么
+      placeholder: 例如：初始化 pnpm monorepo，包含 web、worker、db、shared 四个包
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 怎么判断这个任务完成了，越具体越好
+      placeholder: |
+        - [ ] pnpm install 成功
+        - [ ] pnpm lint 通过
+        - [ ] pnpm typecheck 通过
+    validations:
+      required: true
+
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: 不做什么
+      description: 明确边界，避免范围膨胀
+      placeholder: 例如：不接数据库、不写业务页面
+
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: 里程碑
+      options:
+        - M0 地基
+        - M1 数据核心
+        - M2 工作台
+        - M3 提醒与上线
+        - 其他
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: 补充信息
+      description: 相关链接、设计稿、依赖、风险等
