@@ -1,6 +1,6 @@
 # Midas 架构与协作流程
 
-> 状态：v0.1（2026-11-28）
+> 状态：v0.2（2026-11-30）
 > 本文回答两个问题：**系统怎么搭**、**我们怎么协作**。
 > 产品范围与里程碑见 [PLAN.md](../PLAN.md)；协作规则见 [CONTRIBUTING.md](../CONTRIBUTING.md)；新手操作步骤见 [WORKFLOW.md](./WORKFLOW.md)。
 
@@ -34,9 +34,10 @@ Midas 是一个面向个人的全球宏观与金融数据工作台：把增长�
 | 仓库 | `yann976/Midas-Workbench`（Public） |
 | 默认分支 | `main` |
 | `main` 保护 | PR + CI 必须通过，只允许 Squash |
-| 已完成 | 产品规划、协作骨架、CI 配置 |
+| 已完成 | 产品规划、协作骨架、CI 配置、架构与流程文档 |
 | 下一个任务 | M0-1：初始化 pnpm monorepo（Issue #3） |
 | 里程碑 | M0 地基 / M1 数据核心 / M2 工作台 / M3 提醒与上线 |
+| 部署目标 | dev 本机 + staging / production 两台独立 Linux（尚未搭建） |
 
 ### 3.1 当前工作区示例
 
@@ -83,7 +84,7 @@ flowchart LR
 | 认证 | Auth.js v5，单用户白名单 | 计划 |
 | 采集 | 独立 worker 进程（Node/TS） | 计划 |
 | 测试 | Vitest + Playwright | 计划 |
-| 部署 | Docker Compose：web + worker + postgres | 计划 |
+| 部署 | Docker Compose + Caddy；dev 本机，staging / production 两台 Linux | 计划 |
 
 > 版本以实际安装时的 Active LTS 为准；M0-1 会确定 Node 与 pnpm 版本并写入 `package.json`。
 
@@ -137,8 +138,132 @@ Next.js 页面 / 图表
 | 观测值带 vintage | 宏观数据会修订，研究要避免后见之明 |
 | 变换在读取时计算 | 原始值唯一事实来源 |
 | 只做宏观与市场聚合 | 明确不做个股、交易、财报 |
-| 本机优先部署 | 先跑通，再迁 VPS |
+| 双机隔离部署 | dev 本机，staging 与 production 各一台 Linux，互不影响 |
 | 数据源先聚合后直连 | DBnomics 一套适配器覆盖多机构 |
+
+### 4.6 部署与环境（目标）
+
+采用 **dev 本机 + staging / production 两台独立 Linux** 的结构。不共用机器，不共用数据库。
+
+#### 4.6.1 环境职责
+
+| 环境 | 用途 | 位置 | 部署方式 | 数据 |
+|---|---|---|---|---|
+| **dev** | 日常开发 | Windows + Docker Desktop | 手动 `docker compose up` | 本地样本数据 |
+| **staging** | 预发布验证、迁移演练 | Linux 机器 A | 合并 `main` 后自动部署 | 独立数据库；可定期从 production 恢复 |
+| **production** | 正式使用 | Linux 机器 B | 打 tag + 手动批准 | 正式数据库；每日备份 |
+
+#### 4.6.2 目标拓扑
+
+```mermaid
+flowchart LR
+  Dev["dev<br/>Windows + Docker"] -->|push / PR| GH["GitHub"]
+  GH -->|CI| CI["GitHub Actions"]
+  CI -->|合并 main| IMG["镜像<br/>GHCR"]
+  IMG -->|自动| STG["staging<br/>Linux A"]
+  IMG -->|tag + 手动批准| PRD["production<br/>Linux B"]
+```
+
+#### 4.6.3 为什么用两台机器
+
+| 原因 | 说明 |
+|---|---|
+| 故障隔离 | staging 被压测、迁移或误操作，不影响 production |
+| 资源隔离 | 采集任务、构建、数据库互不抢 CPU/内存 |
+| 迁移演练 | 可以在 staging 用 production 的备份演练升级 |
+| 凭证隔离 | production 的密钥只存在 production |
+| 回滚空间 | 出问题时有独立环境对照排查 |
+
+成本上，staging 可以用较小的机器（2C2G / 2C4G），production 建议 2C4G 起。预算紧张时也不要合到一台机器。
+
+#### 4.6.4 部署方式
+
+每台 Linux 机器使用 Docker Compose：
+
+```text
+/srv/midas/staging/
+  docker-compose.yml
+  .env
+  Caddyfile
+  data/            # PostgreSQL 持久化卷
+
+/srv/midas/production/
+  docker-compose.yml
+  .env
+  Caddyfile
+  data/
+```
+
+- 服务：`web` + `worker` + `postgres` + `caddy`
+- 镜像从 GHCR 拉取，标签使用 `sha-<7位提交>` 与 `vX.Y.Z`
+- 配置全部走环境变量；`.env` 只存在服务器，权限 `600`
+- Caddy 负责 HTTPS 与反向代理
+- 数据库不暴露公网，只走 Docker 内部网络
+
+#### 4.6.5 分阶段落地
+
+| 阶段 | 时间 | 做什么 |
+|---|---|---|
+| **阶段 0** | 现在（M0–M1） | 不搭 CD。只做可部署性：Dockerfile、compose、`/health`、环境变量、迁移 |
+| **阶段 1** | M1 结束 | 手动 SSH 部署到 staging，跑通一次完整发布 |
+| **阶段 2** | M2–M3 | GitHub Actions 构建镜像 → GHCR → 自动部署 staging；production 用 tag + 手动批准 |
+| **阶段 3** | 上线后 | 备份、监控、恢复演练、依赖升级 |
+
+先手动，再自动化。手动部署跑不通时，不要急着写 CD。
+
+#### 4.6.6 发布流程
+
+1. 功能分支提交，开 PR，CI 通过
+2. Squash 合并到 `main`
+3. CI 构建镜像并推送到 GHCR（标签带提交 SHA）
+4. 自动部署到 staging
+5. 在 staging 验收：首页、`/health`、一条真实数据链路
+6. 验收通过，打 tag `vX.Y.Z`
+7. production 部署需要手动批准（GitHub Environments）
+8. 部署 production，跑 smoke test
+9. 异常时回滚到上一个镜像 tag
+
+**PR 只跑 CI，不部署。** staging 跟随 `main`，production 只跟随 tag。
+
+#### 4.6.7 数据、迁移与备份
+
+- production 每日 `pg_dump`，备份到另一台机器或对象存储
+- 建议保留：7 份日备、4 份周备、12 份月备
+- 迁移前先备份；迁移脚本尽量向后兼容（先加字段，再删旧字段）
+- staging 定期从 production 备份恢复，用来演练迁移
+- 如果备份含个人笔记/账号，恢复前先脱敏
+- 每月至少做一次恢复演练，确认备份真的可用
+
+#### 4.6.8 安全底线
+
+- SSH 只用密钥，禁用密码登录
+- 防火墙只开 22 / 80 / 443
+- PostgreSQL 不暴露公网
+- HTTPS 由 Caddy 自动签发
+- 部署用户只给必要权限；`docker` 组等价于 root，能隔离就隔离
+- 密钥放 GitHub Environments 或服务器 `.env`，永不进仓库
+- 公开仓库意味着代码可见，但密钥必须不可见
+- 固定基础镜像版本，定期更新系统和依赖
+
+#### 4.6.9 回滚
+
+- `.env` 里使用 `IMAGE_TAG` 控制版本
+- 保留最近若干个镜像 tag
+- 回滚时把 `IMAGE_TAG` 改成上一个版本，执行 `docker compose up -d`
+- 数据库迁移优先设计成可向前修复；必要时用备份恢复
+- 部署后必须跑 `/health` 和一个关键页面
+
+#### 4.6.10 可部署性要求（现在就要遵守）
+
+- [ ] 配置全部来自环境变量
+- [ ] 提供 `/health` 和 `/ready`
+- [ ] 日志输出到 stdout
+- [ ] Web 无状态，不依赖本地文件
+- [ ] Worker 可重启、任务幂等
+- [ ] 数据库迁移可重复执行
+- [ ] 不把上传文件存本地磁盘，改用数据库或对象存储
+- [ ] 支持 SIGTERM 优雅退出
+- [ ] 时间统一按 UTC 存储，界面按用户时区展示
 
 ---
 
@@ -307,6 +432,13 @@ pnpm build
 
 具体脚本在 M0-1 中定义。
 
+### 7.3 当前 CD 行为
+
+- 尚未启用
+- M1 结束先**手动**部署 staging，跑通一次完整发布
+- M2–M3 再接入 GitHub Actions + GHCR 自动化
+- 详细目标与回滚策略见 §4.6
+
 ---
 
 ## 8. 术语表
@@ -336,7 +468,11 @@ pnpm build
 - [ ] 增加真实 CI 检查（lint / typecheck / test / build）
 - [ ] 为公开仓库添加 LICENSE
 - [ ] 数据源授权与使用条款核对
-- [ ] 本机部署与 VPS 迁移方案
+- [ ] 编写 Dockerfile 与本地 `docker-compose.yml`
+- [ ] 准备 staging / production 两台 Linux 机器
+- [ ] 手动部署一次 staging 并记录 runbook
+- [ ] 接入 GHCR 构建、staging 自动部署、production 手动批准
+- [ ] 建立每日备份与恢复演练
 - [ ] 是否引入 CODEOWNERS / 多 agent review
 
 ---
@@ -346,3 +482,4 @@ pnpm build
 | 日期 | 版本 | 变更 |
 |---|---|---|
 | 2026-11-28 | v0.1 | 初版：架构、协作模型、流程、术语 |
+| 2026-11-30 | v0.2 | 补充 dev / staging / production 双机部署、CD 分阶段、备份与回滚 |
