@@ -1,0 +1,5 @@
+{
+  "name": "@midas/worker",
+  "private": true,
+  "type": "module"
+}

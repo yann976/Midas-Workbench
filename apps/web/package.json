@@ -1,0 +1,5 @@
+{
+  "name": "@midas/web",
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,5 @@
+{
+  "name": "@midas/db",
+  "private": true,
+  "type": "module"
+}
