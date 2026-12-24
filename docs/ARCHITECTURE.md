@@ -34,8 +34,8 @@ Midas 是一个面向个人的全球宏观与金融数据工作台：把增长�
 | 仓库 | `yann976/Midas-Workbench`（Public） |
 | 默认分支 | `main` |
 | `main` 保护 | PR + CI 必须通过，只允许 Squash |
-| 已完成 | 产品规划、协作骨架、CI 配置、架构与流程文档 |
-| 下一个任务 | M0-1：初始化 pnpm monorepo（Issue #3） |
+| 已完成 | 产品规划、协作骨架、架构与流程文档、M0-1 四包工作区及静态检查（Issue #3） |
+| 下一阶段 | M0-2 数据库基础设施 |
 | 里程碑 | M0 地基 / M1 数据核心 / M2 工作台 / M3 提醒与上线 |
 | 部署目标 | dev 本机 + staging / production 两台独立 Linux（尚未搭建） |
 
@@ -86,7 +86,7 @@ flowchart LR
 | 测试 | Vitest + Playwright | 计划 |
 | 部署 | Docker Compose + Caddy；dev 本机，staging / production 两台 Linux | 计划 |
 
-> 版本以实际安装时的 Active LTS 为准；M0-1 会确定 Node 与 pnpm 版本并写入 `package.json`。
+> Node 与 pnpm 版本约束见根目录 `package.json`。当前共享配置保留在根目录，后续按需拆分。
 
 ### 4.3 代码结构（目标）
 
@@ -415,22 +415,19 @@ git -C D:/Projects/Midas-Workbench pull --ff-only
 ### 7.1 当前 CI 行为
 
 - CI 配置：`.github/workflows/ci.yml`
-- 当前仓库还没有 `package.json`，所以 CI 会跳过真实检查
-- M0-1 落地后，CI 会依次运行存在的 `lint` / `typecheck` / `test` / `build`
-- 当前 CI 使用 Node 22 与 pnpm 9；M0-1 会把实际版本写入 `package.json`
+- CI 使用 Node 22 和根 `packageManager` 指定的 pnpm 9.15.9
+- PR 与推送到 main 时执行 OpenSpec 严格校验、冻结安装、四包 lint 和 typecheck
+- 根目录定义 `test` 或 `build` 脚本后，CI 会自动执行
 
-### 7.2 计划中的常用命令
+### 7.2 常用命令
 
 ```bash
-pnpm install
-pnpm dev
+pnpm install --frozen-lockfile
 pnpm lint
 pnpm typecheck
-pnpm test
-pnpm build
 ```
 
-具体脚本在 M0-1 中定义。
+在仓库根目录运行。当前四包仅包含 TypeScript 骨架。
 
 ### 7.3 当前 CD 行为
 
@@ -462,10 +459,10 @@ pnpm build
 
 ## 9. 待完善
 
-- [ ] M0-1：monorepo 与工具链
+- [x] M0-1：monorepo 与工具链
 - [ ] 补充 M0-2 ~ M0-4 的 Issue
-- [ ] 确定 Node / pnpm 版本并写入 `package.json`
-- [ ] 增加真实 CI 检查（lint / typecheck / test / build）
+- [x] 确定 Node / pnpm 版本并写入 `package.json`
+- [ ] 补充 test / build 脚本并验证 CI
 - [ ] 为公开仓库添加 LICENSE
 - [ ] 数据源授权与使用条款核对
 - [ ] 编写 Dockerfile 与本地 `docker-compose.yml`

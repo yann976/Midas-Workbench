@@ -5,7 +5,19 @@
 - 技术栈：TypeScript 全栈（Next.js 16 + tRPC + Drizzle + PostgreSQL）
 - 范围：全球宏观与金融数据；不做个股、不做交易下单、不做数据再分发
 - 部署：本机优先，预留 VPS 迁移
-- 状态：规划阶段
+- 状态：M0 工程脚手架，已提供四个 TypeScript 工作区和静态检查
+
+## 本地检查
+
+建议使用 Node.js 22.20+（CI 使用 22.x）和 pnpm 9.15.9。在仓库根目录运行以下命令。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+```
+
+两项检查通过 Turborepo 覆盖 `apps/web`、`apps/worker`、`packages/db` 和 `packages/shared`。当前无需启动数据库，尚未提供应用启动、测试或构建脚本。
 
 ## 文档
 
