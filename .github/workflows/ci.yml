@@ -37,10 +37,17 @@ jobs:
           version: 9
 
       - name: Set up Node
-        if: steps.detect.outputs.node == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: 22
+
+      - name: Validate OpenSpec
+        env:
+          OPENSPEC_TELEMETRY: "0"
+        run: |
+          npm install --global @fission-ai/openspec@2.4.2
+          openspec validate --all --strict --no-interactive
+          openspec validate --archived --strict --no-interactive
 
       - name: Install dependencies
         if: steps.detect.outputs.node == 'true'
