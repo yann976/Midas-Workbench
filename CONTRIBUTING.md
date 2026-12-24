@@ -83,3 +83,7 @@ pnpm build
 - 「提交」= `commit`；「上传」= `commit` + `push`；「合并」= `merge`。
 - 不确定时先问，不要 force push 或改写已推送的历史。
 - 详细流程见 [docs/WORKFLOW.md](docs/WORKFLOW.md)。
+
+## 规格管理
+
+遵循[项目原则](docs/CONSTITUTION.md)和[规格流程](docs/WORKFLOW.md#openspec)。新增能力、业务规则或接口变化使用 OpenSpec。纯文档、无行为变化的重构和恢复既有规格的小修复可直接走 Issue 与 PR。PR 写明变更名、场景验证结果或免写规格原因。

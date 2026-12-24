@@ -1,0 +1,12 @@
+schema: spec-driven
+skillsScope: project
+context: |
+  Midas 全球宏观金融工作台。TypeScript、pnpm、Turborepo、PostgreSQL。
+  遵循 docs/CONSTITUTION.md 和 AGENTS.md。使用简体中文，保留英文结构标题、SHALL/MUST 和 WHEN/THEN。
+rules:
+  proposal:
+    - 关联 GitHub Issue，明确范围和排除项。
+  specs:
+    - 写出可验证场景，明确适用的单位、频率、缺失和修订行为。
+  tasks:
+    - 将验收场景映射到测试或手工验证步骤。
