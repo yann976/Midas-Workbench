@@ -8,13 +8,26 @@
   },
   "scripts": {
     "lint": "turbo run lint",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "test": "node scripts/env.mjs exec vitest run",
+    "build": "pnpm --filter @midas/web build",
+    "start": "pnpm --filter @midas/web start",
+    "worker": "node scripts/env.mjs --filter @midas/worker cli",
+    "db:migrate": "node scripts/env.mjs --filter @midas/db migrate"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
     "turbo": "2.11.17",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.77.0"
+    "typescript-eslint": "8.77.0",
+    "@types/node": "^22",
+    "vitest": "^4",
+    "tsx": "^4",
+    "@playwright/test": "^1.59.0",
+    "prettier": "^3.6.0"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/windows-x64": "16.16.0-beta.19"
   }
 }

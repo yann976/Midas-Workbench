@@ -1,27 +1,34 @@
-# Midas 全球宏观金融工作台
+# Midas 金融工作台
 
-面向个人的全球宏观与金融数据工作台：增长、通胀、就业、利率、汇率、大宗与市场指标，统一到一个可比较、可标注、可告警的界面。
+首个本地版本提供道琼斯 / 黄金、标普 500 / 黄金两张交互图。查看 [股市 / 黄金比率](http://127.0.0.1:3100/ratios/equity-gold) 可切换时间范围、对数轴及外部参照。Web 只读 PostgreSQL，点击刷新会重新查询本地库。
 
-- 技术栈：TypeScript 全栈（Next.js 16 + tRPC + Drizzle + PostgreSQL）
-- 范围：全球宏观与金融数据；不做个股、不做交易下单、不做数据再分发
-- 部署：本机优先，预留 VPS 迁移
-- 状态：M0 工程脚手架，已提供四个 TypeScript 工作区和静态检查
+## Windows 本地使用
 
-## 本地检查
+已完成初始化和构建的工作目录可直接双击 `Midas.cmd`。保持终端运行，在浏览器访问上面的链接。关闭启动窗口后定时更新停止，数据库和原始报文保存在当前工作目录的 `.local`。请保留这个目录及 `apps/web/.env.local`，不要删除此 worktree 或上传其中的数据。
 
-建议使用 Node.js 22.20+（CI 使用 22.x）和 pnpm 9.15.9。在仓库根目录运行以下命令。
+首次使用需要 Node.js 22.20+ 和 pnpm 9.15.9。Windows x64 开发机可在仓库根目录执行以下步骤。若 pnpm 启动器不可用，可将命令中的 `pnpm` 替换为 `npx.cmd --yes pnpm@9.15.9`。
 
-```sh
+```powershell
 pnpm install --frozen-lockfile
-pnpm lint
-pnpm typecheck
+node scripts/local-db.mjs
+pnpm db:migrate
+pnpm worker history
+pnpm worker daily
+pnpm build
+.\Midas.cmd
 ```
 
-两项检查通过 Turborepo 覆盖 `apps/web`、`apps/worker`、`packages/db` 和 `packages/shared`。当前无需启动数据库，尚未提供应用启动、测试或构建脚本。
+本机 PostgreSQL 16 只监听 127.0.0.1:55432，首次启动生成随机凭据。退出应用后可用 `node scripts/local-db.mjs stop` 停库。使用已有的专用空 PostgreSQL 16 数据库时，跳过本地建库脚本。为迁移和 worker 设置 `DATABASE_URL`，为迁移和 Web 设置独立的 `READ_DATABASE_URL`（用户名 midas_reader）。迁移要求可建角色，已有角色需事先配置密码。分别启动 `pnpm start` 和 `pnpm worker schedule`，Web 环境只提供只读地址。
 
-## 文档
+## 采集与口径
 
-- [PLAN.md](./PLAN.md) — 产品范围、数据模型与里程碑
-- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — 技术架构与协作流程总览
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — 分支、提交、PR 与合并规则
-- [docs/WORKFLOW.md](./docs/WORKFLOW.md) — 一个任务从头到尾的操作步骤
+- `pnpm worker history` 获取 [stevedata 道指](https://search.r-project.org/CRAN/refmans/stevedata/html/DJIA.html)、[Shiller 标普历史序列](https://datahub.io/core/s-and-p-500) 和 [历史金价](https://datahub.io/core/gold-prices)。道指从 1897 年起展示，标普早期为前身序列。1960 年前按年均值相除，之后至 2016 年按月均值相除。
+- `pnpm worker daily` 读取 FRED 的 [DJIA](https://fred.stlouisfed.org/series/DJIA)、[SP500](https://fred.stlouisfed.org/series/SP500) 和新浪财经 GC。2017 年起按同日收盘相除。期货连续报价可能受换月影响，与现货及交易所结算价有差异。缺失日期不补值，两图最新可比日期可能不同。只供本机研究，不能据此推断数据再分发权。
+- 调度进程每天北京时间 10 点运行。启动时若任一日频序列超过 24 小时未采集则补跑。源站滚动窗口有限，首次初始化或长期离线后需检查覆盖期。可手动重试，重复值不会新增观测版本。修订以本机实际采集时间记录，无法回推首次采集前的历史发布版本。
+- 导入 UTF-8 文件的示例为 `pnpm worker csv "D:\data\gold.csv" gold M USD/oz my-gold`。使用绝对路径，依次指定资产（dow、sp、gold）、频率（Y、M、D）、单位（points 或 USD/oz）和来源标签。日期列 Date 使用 YYYY-MM-DD，月频和年频也可用 YYYY-MM 和 YYYY。数值列使用 Close、Price 或 Value。导入后可以在页面选择该序列替代同频段对应分量，缺口不回填。
+
+## 验证
+
+启动数据库并迁移后执行 `pnpm lint`、`pnpm typecheck`、`pnpm test` 和 `pnpm build`。测试使用合成数据，无需第三方接口。加载数据并启动应用后，运行 `node e2e/ratios.mjs` 在本机 Chrome 中核对实际图表、只读接口及离线降级。
+
+[产品规划](./PLAN.md) · [技术架构](./docs/ARCHITECTURE.md) · [贡献指南](./CONTRIBUTING.md) · [开发流程](./docs/WORKFLOW.md)

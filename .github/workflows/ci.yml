@@ -16,6 +16,18 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres
+      READ_DATABASE_URL: postgres://midas_reader:ci-read@127.0.0.1:5432/postgres
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -45,7 +57,8 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Run tests and build when defined
+      - name: Migrate, test and build
         run: |
-          pnpm run --if-present test
-          pnpm run --if-present build
+          pnpm db:migrate
+          pnpm test
+          pnpm build

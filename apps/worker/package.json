@@ -4,6 +4,12 @@
   "type": "module",
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "cli": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@midas/shared": "workspace:*",
+    "@midas/db": "workspace:*",
+    "csv-parse": "^6.1.0"
   }
 }
