@@ -1,147 +1,18 @@
 "use client";
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
   BookOpen,
-  CalendarDays,
   ChartNoAxesCombined,
   ChevronDown,
   Columns2,
   Database,
   Globe2,
-  Info,
-  Maximize2,
-  Minimize2,
   RefreshCw,
 } from "lucide-react";
 import type { Overview } from "../server/router";
-import type { ChartData } from "@midas/shared";
-import Plot from "./Plot";
+import Chart from "./Chart";
 import Reference from "./Reference";
-
-const ranges = [
-  ["1 年", 1],
-  ["5 年", 5],
-  ["10 年", 10],
-  ["20 年", 20],
-  ["50 年", 50],
-  ["全部", 0],
-] as const;
 const views = ["本地图表", "同页对比", "外部参照"];
-const fmt = (v: number) =>
-  v.toLocaleString("en-US", {
-    maximumFractionDigits: 2,
-    minimumFractionDigits: 2,
-  });
-const iso = (v: number) => new Date(v).toISOString().slice(0, 10);
-function Card({
-  chart,
-  dow,
-  log,
-  range,
-  zoom,
-  expand,
-  expanded,
-}: {
-  chart: ChartData;
-  dow: boolean;
-  log: boolean;
-  range: number[];
-  zoom: (r: number[]) => void;
-  expand: () => void;
-  expanded: boolean;
-}) {
-  const color = dow ? "#007f76" : "#c18121";
-  const valid = chart.points.filter(
-    (p) =>
-      p.value !== null &&
-      Date.parse(p.date) >= range[0] &&
-      Date.parse(p.date) <= range[1],
-  );
-  const last = valid.at(-1),
-    first = valid[0],
-    change =
-      last && first && first.value
-        ? (last.value! / first.value - 1) * 100
-        : null;
-  const code = dow ? "DJIA" : "S&P 500",
-    name = dow ? "道琼斯" : "标普 500";
-  const period = last ? chart.segments[last.segment].freq : "D";
-  const date = last?.date.slice(
-    0,
-    period === "D" ? 10 : period === "Y" ? 4 : 7,
-  );
-  const daily = period === "D";
-  const importedGold =
-    last && chart.segments[last.segment].gold.startsWith("csv/");
-  const gaps = chart.points.filter(
-    (p) =>
-      p.value === null &&
-      Date.parse(p.date) >= range[0] &&
-      Date.parse(p.date) <= range[1],
-  ).length;
-  return (
-    <article className="chart">
-      <div className="row">
-        <h2>
-          <span className="bar" style={{ background: color }} />
-          {name} / 黄金
-        </h2>
-        <button
-          title={expanded ? "还原双图" : "放大图表"}
-          aria-label={expanded ? "还原双图" : "放大" + name}
-          onClick={expand}
-        >
-          {expanded ? <Minimize2 /> : <Maximize2 />}
-        </button>
-      </div>
-      <div className="metric">
-        <strong>{last ? last.value!.toFixed(2) : "—"}</strong>
-        <span>oz</span>
-        {change !== null && valid.length > 1 && (
-          <span className={change >= 0 ? "gain" : "loss"}>
-            {change >= 0 ? <ArrowUpRight /> : <ArrowDownRight />}
-            {Math.abs(change).toFixed(2)}%
-          </span>
-        )}
-        {change !== null && valid.length > 1 && <small>区间变化</small>}
-      </div>
-      <div className="meta">
-        {date ?? "暂无配对数据"}{" "}
-        {last && (daily ? " · 日收盘" : period === "M" ? " · 月均" : " · 年均")}{" "}
-        {last && date! < iso(range[1]) && daily && " · 最近可比日"}
-      </div>
-      {last ? (
-        <Plot
-          series={chart}
-          log={log}
-          color={color}
-          range={range}
-          zoom={zoom}
-        />
-      ) : (
-        <div className="fallback">
-          此区间没有可配对的股指和金价，请更换区间或检查采集状态。
-        </div>
-      )}
-      <footer>
-        <div>
-          {code}
-          <b>{last ? fmt(last.numerator!) : "—"} 点</b>
-        </div>
-        <div>
-          黄金{importedGold ? " (CSV)" : daily ? "期货" : ""}
-          <b>{last ? "$" + fmt(last.denominator!) + " / oz" : "—"}</b>
-        </div>
-        <div title="单边休市或缺失时不补值">
-          缺失观测<b>{gaps} 期</b>
-        </div>
-      </footer>
-    </article>
-  );
-}
-
 export default function Desk({
   data,
   selected,
@@ -149,19 +20,7 @@ export default function Desk({
   data: Overview;
   selected?: string;
 }) {
-  const [view, setView] = useState(0),
-    [years, setYears] = useState<number>(20),
-    [log, setLog] = useState(false);
-  const [single, setSingle] = useState(""),
-    [custom, setCustom] = useState<number[] | null>(null);
-  const zoom = useCallback((r: number[]) => setCustom(r), []);
-  const all = [data.dowGold, data.sp500Gold];
-  const end = Math.max(
-    ...all.map((c) => Date.parse(c.points.at(-1)?.date ?? "1970-01-01")),
-  );
-  const start = new Date(end);
-  start.setUTCFullYear(start.getUTCFullYear() - years);
-  const range = custom ?? [years ? +start : Date.UTC(1871, 0, 1), end];
+  const [view, setView] = useState(0);
   const imported = data.sources.filter(
     (s) => s.provider === "local_csv" && s.last_updated_at,
   );
@@ -228,37 +87,6 @@ export default function Desk({
         )}
         {view !== 2 && (
           <>
-            <div className="controls row">
-              <div className="ranges">
-                {ranges.map(([text, y]) => (
-                  <button
-                    key={y}
-                    aria-pressed={!custom && years === y}
-                    onClick={() => {
-                      setCustom(null);
-                      setYears(y);
-                    }}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-              <span className="dates">
-                <CalendarDays />
-                {iso(range[0])} — {iso(range[1])}
-              </span>
-              <div className="switch axes">
-                {["线性", "对数"].map((v, i) => (
-                  <button
-                    key={v}
-                    aria-pressed={log === !!i}
-                    onClick={() => setLog(!!i)}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
-            </div>
             {imported.length > 0 && (
               <label>
                 历史来源{" "}
@@ -280,28 +108,8 @@ export default function Desk({
                 仅替换相同频率段
               </label>
             )}
-            <div className={"pair " + (single ? "single" : "")}>
-              {all.map(
-                (c, i) =>
-                  (!single || single === String(i)) && (
-                    <Card
-                      key={i}
-                      dow={i === 0}
-                      chart={c}
-                      log={log}
-                      range={range}
-                      zoom={zoom}
-                      expanded={!!single}
-                      expand={() => setSingle(single ? "" : String(i))}
-                    />
-                  ),
-              )}
-            </div>
-            <div className="note">
-              <Info />
-              指数点位 ÷ 每金衡盎司美元金价。悬停查看原值，按住 Ctrl
-              滚轮缩放。缺失日期保留断线。
-            </div>
+            <Chart series={data.dowGold} dow />
+            <Chart series={data.sp500Gold} dow={false} />
             <section className="sources">
               <div className="row">
                 <h2>
@@ -349,11 +157,14 @@ export default function Desk({
                   <ChevronDown />
                 </summary>
                 <p>
-                  历史道指从 1897 年起按可用交易日取均值。Shiller 序列始于 1871
+                  启用早期参照时，1792–1896 年采用回推股市年末值和 OnlyGold
+                  年末金价，不等同于当时实际发布的道指。历史道指从 1897
+                  年起按可用交易日取均值。Shiller 序列始于 1871
                   年，早期并非现代标普
                   500。年均或月均比率采用同周期均值相除，日期以期初标注。2017
                   年起按同日收盘相除，连续期货可能存在换月与现货基差。区间变化取可配对的首末值。oz
-                  表示金衡盎司，数值用于相对比较。
+                  表示金衡盎司，数值用于相对比较。仅当近期 30 个交易日与 FRED
+                  逐日一致时，才用 Cboe 补充 FRED 尚未发布的标普收盘。
                 </p>
                 {selected && (
                   <p>

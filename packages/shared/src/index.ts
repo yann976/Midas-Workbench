@@ -7,6 +7,37 @@ export type Segment = {
   monthlyStock?: boolean;
 };
 type Row = { id: string; date: string; value: number | null };
+// 只核对最新窗口，绝不以备用值替换 FRED 已经发布的历史或空值。
+export function verifiedTail(rows: readonly Row[]) {
+  const main = rows
+    .filter((r) => r.id === "SP500")
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const overlap = main.filter((r) => r.value !== null).slice(-30);
+  const other = rows.filter((r) => r.id === "CBOE");
+  const prices = new Map(other.map((r) => [r.date, r.value]));
+  if (
+    overlap.length !== 30 ||
+    overlap.some((r) => prices.get(r.date) !== r.value)
+  )
+    return [];
+  const dates = (id: string) =>
+    new Set(
+      rows
+        .filter((r) => r.id === id && r.value !== null && r.value > 0)
+        .map((r) => r.date),
+    );
+  const gold = dates("GC"),
+    dow = dates("DJIA");
+  return other.filter(
+    (r) =>
+      r.date > main.at(-1)!.date &&
+      r.value !== null &&
+      r.value > 0 &&
+      [1, 2, 3, 4, 5].includes(new Date(r.date).getUTCDay()) &&
+      gold.has(r.date) &&
+      dow.has(r.date),
+  );
+}
 export function ratio(stock: number | null, gold: number | null) {
   if (stock === null || gold === null)
     return { value: null, status: "missing_component" } as const;

@@ -167,3 +167,66 @@ export const dailySources: Source[] = [
     },
   },
 ];
+
+export const cboe: Source = {
+  id: "CBOE",
+  provider: "Cboe",
+  code: "SPX",
+  asset: "sp",
+  frequency: "D",
+  basis: "标普 500 备用收盘",
+  url: "https://cdn.cboe.com/api/global/us_indices/daily_prices/SPX_History.csv",
+  read: (b) =>
+    table(
+      b.replace(/^(\d\d)\/(\d\d)\/(\d{4}),/gm, "$3-$1-$2,"),
+      "D",
+      "date",
+      "spx",
+    ).filter((r) => r.date >= "2017-01-01"),
+};
+
+// 原站表格按单元格读取。离线时也接受相同来源的年度表文本摘录。
+function annual(body: string, stock: boolean) {
+  const text = body.replace(/<[^>]+>|&nbsp;/g, " ").replace(/\s+/g, " ");
+  const fields = stock
+    ? /\b(1\d{3})\s+(?:\|\s+)?(\d{1,3},\d{2})(?=\s|$)/g
+    : /\b(1\d{3})\s+\$(\d+\.\d{2})/g;
+  const values = new Map<number, number>();
+  for (const [, year, price] of text.matchAll(fields)) {
+    if (+year < 1792 || +year > 1896) continue;
+    const n = Number(price.replace(",", "."));
+    if (values.has(+year) && values.get(+year) !== n)
+      throw Error("年度报价冲突 " + year);
+    values.set(+year, n);
+  }
+  if (values.size !== 105) throw Error("1792–1896 年表不完整，请检查来源格式");
+  return [...values]
+    .sort(([a], [b]) => a - b)
+    .map(([year, value]) => ({ date: year + "-01-01", value }));
+}
+export const backcast: Source[] = [
+  {
+    id: "dow-backcast",
+    provider: "Wikipedia DE",
+    code: "DJIA backcast",
+    asset: "dow",
+    frequency: "Y",
+    basis: "历史股市回推 · 年末",
+    url: "https://de.wikipedia.org/wiki/Dow_Jones_Industrial_Average",
+    read: (b) =>
+      annual(
+        b.split("Jährliche Entwicklung").at(-1)!.split("</table>")[0],
+        true,
+      ),
+  },
+  {
+    id: "gold-close",
+    provider: "OnlyGold",
+    code: "Gold close",
+    asset: "gold",
+    frequency: "Y",
+    basis: "年末金价",
+    url: "https://onlygold.com/gold-prices/historical-gold-prices/",
+    read: (b) => annual(b, false),
+  },
+];

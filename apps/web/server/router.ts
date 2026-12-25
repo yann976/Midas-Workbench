@@ -6,7 +6,7 @@ import {
   type Frequency,
   type Asset,
 } from "@midas/db";
-import { joinPeriods, type Segment } from "@midas/shared";
+import { joinPeriods, verifiedTail, type Segment } from "@midas/shared";
 
 export type Metadata = {
   id: string;
@@ -75,12 +75,41 @@ async function read(db: DB, csv?: string) {
         s.monthlyStock = false;
       }
     }
+    if (
+      dow &&
+      !custom &&
+      ["dow-backcast", "gold-close"].every((id) =>
+        sources.some((s) => s.id === id && s.last_updated_at),
+      )
+    ) {
+      list.unshift({
+        from: "1792-01-01",
+        stock: "dow-backcast",
+        gold: "gold-close",
+        freq: "Y",
+        basis: "回推参照 · 年末",
+      });
+    }
     return list;
   };
   const dow = segments(true),
     sp = segments(false);
   const ids = [...new Set([...dow, ...sp].flatMap((s) => [s.stock, s.gold]))];
-  const rows = await history(db, ids);
+  const rows = await history(db, [...ids, "CBOE"]);
+  const extra =
+    custom || !sources.some((s) => s.id === "CBOE" && s.status === "ok")
+      ? []
+      : verifiedTail(rows);
+  if (extra.length) {
+    sp.push({
+      from: extra[0].date,
+      stock: "CBOE",
+      gold: "GC",
+      freq: "D",
+      basis: "Cboe 补充日收盘",
+    });
+    ids.push("CBOE");
+  }
   const active = sources.filter((s) => ids.includes(s.id));
   const lastUpdatedAt =
     active
@@ -93,7 +122,10 @@ async function read(db: DB, csv?: string) {
   );
   return {
     dowGold: joinPeriods(rows, dow),
-    sp500Gold: joinPeriods(rows, sp),
+    sp500Gold: joinPeriods(
+      [...rows.filter((r) => r.id !== "CBOE"), ...extra],
+      sp,
+    ),
     lastUpdatedAt,
     failed,
     sources,
