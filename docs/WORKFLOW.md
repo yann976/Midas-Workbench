@@ -156,7 +156,7 @@ PR 合并发生在 GitHub 上，本地需要 `git pull`。
 1. 读取 Issue 和 openspec/specs 相关规格，运行 `openspec list` 检查已有变更。
 2. Codex 用 `$openspec-propose`，Claude Code 和 OpenCode 用 `/openspec-propose`。也可运行 `openspec new change <name>`，按 `openspec instructions proposal --change <name>` 提示逐项编写。
 3. 在 openspec/changes/ 对应目录记录动机与边界、增量需求与场景、技术设计和任务。Issue 跟踪交付，tasks.md 跟踪实施。先澄清影响验收的歧义。
-4. #3 已有提案。运行 `openspec status --change init-monorepo` 和 `openspec instructions apply --change init-monorepo`，按场景测试、实施并记录结果。
+4. 对活动变更运行 `openspec status --change <name>` 和 `openspec instructions apply --change <name>`，按场景测试、实施并记录结果。已完成的示例见 [Issue #3 的归档](../openspec/changes/archive/2026-12-24-init-monorepo/)。
 5. 提交前执行以下检查和项目测试。CI 检查规格结构与归档任务，评审人核对实际行为。
 
 ```sh

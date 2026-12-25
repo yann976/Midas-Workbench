@@ -1,0 +1,9 @@
+{
+  "name": "@midas/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit"
+  }
+}

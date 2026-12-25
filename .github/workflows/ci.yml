@@ -20,21 +20,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Detect Node project
-        id: detect
-        shell: bash
-        run: |
-          if [ -f package.json ]; then
-            echo "node=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "node=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Set up pnpm
-        if: steps.detect.outputs.node == 'true'
         uses: pnpm/action-setup@v6
-        with:
-          version: 9
 
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -50,25 +37,15 @@ jobs:
           openspec validate --archived --strict --no-interactive
 
       - name: Install dependencies
-        if: steps.detect.outputs.node == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Run available checks
-        if: steps.detect.outputs.node == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          scripts=$(node -e "const s=require('./package.json').scripts||{}; for (const k of ['lint','typecheck','test','build']) if (s[k]) console.log(k)")
-          if [ -z "$scripts" ]; then
-            echo "No lint/typecheck/test/build scripts yet; skipping."
-            exit 0
-          fi
-          for script in $scripts; do
-            echo "::group::pnpm run $script"
-            pnpm run "$script"
-            echo "::endgroup::"
-          done
+      - name: Lint
+        run: pnpm lint
 
-      - name: No Node project yet
-        if: steps.detect.outputs.node != 'true'
-        run: echo "No package.json yet; CI will start checking once the scaffold lands."
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run tests and build when defined
+        run: |
+          pnpm run --if-present test
+          pnpm run --if-present build
