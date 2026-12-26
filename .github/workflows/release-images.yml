@@ -1,0 +1,85 @@
+name: Release Images
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build & Push GHCR (linux/amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: meta
+        shell: bash
+        run: |
+          OWNER=$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
+          SHA_TAG="sha-$(echo "${GITHUB_SHA}" | cut -c1-7)"
+          write_tags() {
+            local key="$1"
+            local image="ghcr.io/${OWNER}/$2"
+            {
+              echo "${key}<<EOF"
+              echo "${image}:${SHA_TAG}"
+              if [[ "${GITHUB_REF}" == refs/heads/main ]]; then
+                echo "${image}:main"
+              elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+                echo "${image}:${GITHUB_REF#refs/tags/}"
+                echo "${image}:latest"
+              fi
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          }
+          write_tags web_tags midas-web
+          write_tags worker_tags midas-worker
+
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          platforms: linux/amd64
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.web_tags }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Build and push worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: worker
+          platforms: linux/amd64
+          push: true
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          tags: ${{ steps.meta.outputs.worker_tags }}
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,scope=worker,mode=max

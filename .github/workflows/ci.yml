@@ -69,5 +69,6 @@ jobs:
           READ_DB_PASSWORD: ci-reader-password
         run: |
           docker compose config -q
+          docker compose -f docker-compose.prod.yml config -q
           docker build --target web -t midas-web:ci .
           docker build --target worker -t midas-worker:ci .
