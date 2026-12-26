@@ -35,7 +35,7 @@ Midas 是一个面向个人的全球宏观与金融数据工作台：把增长�
 | 默认分支 | `main` |
 | `main` 保护 | PR + CI 必须通过，只允许 Squash |
 | 已完成 | 产品规划、协作骨架、架构与流程文档、M0-1 四包工作区及静态检查（Issue #3） |
-| 下一阶段 | M0-2 数据库基础设施 |
+| 当前交付 | Issue #11 本机 PostgreSQL 数据底座、股市与黄金比率查询及双视图 |
 | 里程碑 | M0 地基 / M1 数据核心 / M2 工作台 / M3 提醒与上线 |
 | 部署目标 | dev 本机 + staging / production 两台独立 Linux（尚未搭建） |
 
@@ -417,7 +417,7 @@ git -C D:/Projects/Midas-Workbench pull --ff-only
 - CI 配置：`.github/workflows/ci.yml`
 - CI 使用 Node 22 和根 `packageManager` 指定的 pnpm 9.15.9
 - PR 与推送到 main 时执行 OpenSpec 严格校验、冻结安装、四包 lint 和 typecheck
-- 根目录定义 `test` 或 `build` 脚本后，CI 会自动执行
+- CI 使用独立 PostgreSQL 16 服务，执行迁移、测试与 Next.js 构建
 
 ### 7.2 常用命令
 
@@ -427,7 +427,7 @@ pnpm lint
 pnpm typecheck
 ```
 
-在仓库根目录运行。当前四包仅包含 TypeScript 骨架。
+在仓库根目录运行。数据库初始化、日常启动及测试见 [README](../README.md)。
 
 ### 7.3 当前 CD 行为
 
@@ -462,7 +462,7 @@ pnpm typecheck
 - [x] M0-1：monorepo 与工具链
 - [ ] 补充 M0-2 ~ M0-4 的 Issue
 - [x] 确定 Node / pnpm 版本并写入 `package.json`
-- [ ] 补充 test / build 脚本并验证 CI
+- [x] 补充 test / build 脚本并接入 CI
 - [ ] 为公开仓库添加 LICENSE
 - [ ] 数据源授权与使用条款核对
 - [ ] 编写 Dockerfile 与本地 `docker-compose.yml`
