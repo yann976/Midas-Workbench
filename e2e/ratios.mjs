@@ -18,7 +18,7 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.goto(url);
-  await page.locator(".chart canvas").nth(1).waitFor();
+  await page.locator(".chart canvas").waitFor();
   await page.waitForTimeout(500);
   await page.screenshot({ path: ".local/desktop.png", fullPage: true });
   const result = await page.request.get(url + "/api/trpc/ratios.equityGold");
@@ -29,12 +29,37 @@ try {
     console.log("latest paired date", last.date);
     assert.equal(last.value, last.numerator / last.denominator);
     assert.equal(
-      (await page.locator(".metric strong").nth(i).textContent())
-        .trim()
-        .split(" ")[0],
-      last.value.toFixed(2),
+      new Set(series.points.map((p) => p.date.slice(0, 7))).size,
+      series.points.length,
     );
+    assert.equal(series.segments[last.segment].gold, "XAU");
+    await click(i ? "标普 / 黄金" : "道指 / 黄金");
+    await page.locator(".chart canvas").waitFor();
+    assert.equal(await page.locator(".chart").count(), 1);
+    assert.equal(await page.locator("table,footer,.metric").count(), 0);
+    assert.doesNotMatch(
+      await page.locator(".chart").innerText(),
+      /月均|年均|回推|期货|oz/,
+    );
+    await page.getByText(/GoldBroker/).waitFor();
+    await click("1 年");
+    await page.waitForTimeout(300);
+    const bounds = await page.locator(".canvas").boundingBox();
+    await page.mouse.move(
+      bounds.x + bounds.width - 60,
+      bounds.y + bounds.height / 2,
+    );
+    const tag = page.locator(".ratio-value");
+    await tag.waitFor({ timeout: 5000 });
+    assert.equal(
+      (await tag.innerText()).replace(/\s+/g, " ").trim(),
+      (i ? "S&P 500 / Gold " : "Dow / Gold ") + last.value.toFixed(4),
+    );
+    await page.screenshot({ path: ".local/month" + i + ".png" });
+    await page.mouse.move(0, 0);
+    await click("全部");
   }
+  await click("道指 / 黄金");
   const chart = page.locator(".chart").first();
   const choose = (name) =>
     chart.getByRole("button", { name, exact: true }).click();
@@ -45,10 +70,7 @@ try {
   const initial = await from.inputValue();
   await choose("全部");
   assert.equal(await from.inputValue(), data.dowGold.points[0].date);
-  if (data.dowGold.segments[0].stock === "dow-backcast") {
-    assert.equal((await from.inputValue()).slice(0, 4), "1792");
-    await chart.getByText(/1897 年前为回推参照/).waitFor();
-  }
+
   await page.waitForTimeout(300);
   await page.screenshot({ path: ".local/history.png" });
   await choose("5 年");
@@ -76,12 +98,15 @@ try {
   await page.mouse.wheel(0, -120);
   await page.waitForTimeout(400);
   assert((await span()) < narrow);
-  await choose("重置百年区间");
+  await choose("重置区间");
   assert.equal(await from.inputValue(), initial);
+  await page.waitForTimeout(300);
+  await choose("20 年");
+  const recent = await from.inputValue();
   await page.waitForTimeout(300);
   await drag(0.8, 0.62, box.height - 32);
   await page.screenshot({ path: ".local/nav.png" });
-  assert((await from.inputValue()) < initial);
+  assert((await from.inputValue()) < recent);
   await choose("退出全屏");
   await choose("放大道琼斯");
   await page.waitForTimeout(300);
@@ -90,13 +115,13 @@ try {
     () => !document.fullscreenElement && !document.querySelector(".expanded"),
   );
   const selected = await from.inputValue();
-  assert(selected < initial);
-  await from.fill("1961-01-01");
-  assert.equal(await from.inputValue(), "1961-01-01");
+  assert(selected < recent);
+  await from.fill("1996-01-01");
+  assert.equal(await from.inputValue(), "1996-01-01");
   await choose("1 年");
   await choose("对数");
-  await chart.locator("summary").click();
-  await chart.locator("tbody tr").first().waitFor();
+  await click("标普 / 黄金");
+  await chart.locator("canvas").waitFor();
   await page.screenshot({ path: ".local/year.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
@@ -111,12 +136,12 @@ try {
   assert.equal((await page.locator(".expanded").boundingBox()).width, 390);
   await click("退出全屏");
   await page.context().setOffline(true);
-  await click("同页对比");
-  await page.getByText(/外部图表暂不可用/).waitFor();
-  assert.equal(await page.locator(".chart canvas").count(), 2);
   await click("外部参照");
+  await page.getByText(/外部图表暂不可用/).waitFor();
+
   assert.equal(await page.locator(".chart").count(), 0);
-  await click("本地图表");
+  await click("道指 / 黄金");
+  await page.locator(".chart canvas").waitFor();
   await page.context().setOffline(false);
   console.log("errors", errors);
   assert.deepEqual(errors, []);

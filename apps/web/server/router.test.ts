@@ -7,13 +7,15 @@ it("只读账户没有写权限，响应包括两条序列、来源、交接日�
   expect(role).toMatchObject({ name: "midas_reader", writable: false });
   const r = await queries.ratios.equityGold();
   for (const chart of [r.dowGold, r.sp500Gold]) {
-    expect(
-      chart.segments
-        .filter((s) => s.freq !== "Y")
-        .slice(0, 2)
-        .map((s) => s.from),
-    ).toEqual(["1960-01-01", "2017-01-01"]);
-    expect(Array.isArray(chart.points)).toBe(true);
+    expect(chart.segments.every((s) => s.freq === "M")).toBe(true);
+    expect(chart.segments.slice(0, 3).map((s) => s.gold)).toEqual([
+      "XUDLGPD",
+      "XUDLGPD",
+      "XAU",
+    ]);
+    expect(new Set(chart.points.map((p) => p.date.slice(0, 7))).size).toBe(
+      chart.points.length,
+    );
   }
   expect(r).toHaveProperty("lastUpdatedAt");
   expect(r).toHaveProperty("failed");

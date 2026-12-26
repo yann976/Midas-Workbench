@@ -31,8 +31,7 @@ button,
 h2,
 .note,
 .dates,
-.reference a,
-summary {
+.reference a {
   display: flex;
   align-items: center;
 }
@@ -80,8 +79,7 @@ i.warn {
   background: orange;
 }
 button,
-select,
-summary {
+select {
   cursor: pointer;
 }
 button,
@@ -172,8 +170,7 @@ p {
 .single {
   grid-template-columns: 1fr;
 }
-article,
-.sources {
+article {
   border: 1px solid var(--line);
   border-radius: 15px;
   background: white;
@@ -186,67 +183,8 @@ h2 {
   margin: 0;
   font-weight: 600;
 }
-.meta {
-  font-size: 13px;
-  color: var(--muted);
-}
-.sources h2,
 .reference h2 {
   font-size: 16px;
-}
-.sources h2 svg {
-  color: #47717b;
-}
-.eras {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 19px 0;
-}
-.eras > div + div {
-  border-left: 1px solid var(--line);
-  padding-left: 8%;
-}
-.eras p,
-details p {
-  font-size: 13px;
-  line-height: 1.85;
-  margin-top: 7px;
-}
-em {
-  font-style: normal;
-  font-size: 12px;
-  color: #4c6b73;
-  padding: 3px 7px;
-  margin-left: 12px;
-  background: #edf3f3;
-  border-radius: 4px;
-}
-summary {
-  list-style: none;
-  gap: 7px;
-  font-size: 13px;
-  color: var(--teal);
-  border-top: 1px solid var(--line);
-  padding-top: 15px;
-}
-summary svg:last-child {
-  margin-left: auto;
-}
-.table {
-  overflow-x: auto;
-}
-table {
-  text-align: left;
-  white-space: nowrap;
-  border-collapse: collapse;
-  width: 100%;
-  margin-top: 14px;
-  font-size: 13px;
-}
-th,
-td {
-  border-bottom: 1px solid var(--line);
-  padding: 9px;
 }
 .reference {
   margin-top: 25px;
@@ -319,8 +257,7 @@ header .wrap {
 }
 .chart-title,
 .toolbar,
-.chart-actions,
-.plot-info {
+.chart-actions {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -432,61 +369,6 @@ header .wrap {
   border-inline: 1px solid #ca861a;
   display: none;
 }
-.plot-info {
-  justify-content: space-between;
-  color: #897d6a;
-  font-size: 12px;
-  margin: 4px 0 15px;
-}
-footer {
-  display: grid;
-  grid-template-columns: 1.55fr 1fr 1.12fr 1.3fr 0.9fr;
-  border-top: 1px solid #ede8df;
-  padding: 16px 0;
-  gap: 8px;
-  font-size: 12px;
-  color: #787268;
-}
-footer b,
-.metric strong {
-  display: block;
-  font-size: 17px;
-  font-weight: 600;
-  color: #372c1c;
-  line-height: 26px;
-  margin-top: 4px;
-}
-footer div + div {
-  border-left: 1px solid #ede8df;
-  padding-left: 13%;
-}
-.metric {
-  display: block;
-}
-.metric strong {
-  font-size: 24px;
-  color: #a65b05;
-}
-.metric small {
-  font-size: 15px;
-  font-weight: 400;
-}
-.chart summary {
-  padding: 10px 0 0;
-  color: #78664c;
-  font-size: 12px;
-}
-details[open] summary svg {
-  transform: rotate(180deg);
-}
-.chart .table {
-  max-height: 300px;
-}
-.chart th {
-  position: sticky;
-  top: 0;
-  background: white;
-}
 .chart.expanded {
   position: fixed;
   inset: 0;
@@ -542,22 +424,12 @@ details[open] summary svg {
   .chart .axes {
     margin-right: auto;
   }
-  footer div + div {
-    padding-left: 9%;
-  }
-  footer b {
-    font-size: 14px;
-  }
-  .eras > div + div {
-    padding-left: 10px;
-  }
 }
 @media (max-width: 780px) {
   .wrap {
     width: 94%;
   }
-  .pair,
-  .eras {
+  .pair {
     grid-template-columns: minmax(0, 1fr);
   }
   .brandtext,
@@ -627,46 +499,6 @@ details[open] summary svg {
   .plot {
     height: 360px;
   }
-  .plot-info {
-    font-size: 11px;
-    justify-content: center;
-    margin-bottom: 9px;
-  }
-  .plot-info span:first-child {
-    display: none;
-  }
-  footer {
-    grid-template-columns: 1fr 1fr;
-    font-size: 12px;
-    padding: 10px 0;
-  }
-  footer div:last-child {
-    display: none;
-  }
-  footer div:nth-child(3) {
-    border: 0;
-    padding: 0;
-  }
-  footer b,
-  .metric strong {
-    font-size: 15px;
-    line-height: 1.35;
-  }
-  .sources {
-    padding: 16px;
-  }
-  .sources .row {
-    align-items: start;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .eras {
-    gap: 14px;
-  }
-  .eras > div + div {
-    border-left: 0;
-    padding: 0;
-  }
   .chart .dates input {
     padding: 4px;
     width: 120px;
@@ -715,5 +547,63 @@ details[open] summary svg {
   }
   .expanded .toolbar {
     margin-bottom: 0;
+  }
+}
+
+.credits {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 22px;
+  padding: 14px 0 3px;
+  border-top: 1px solid #eee8dd;
+  color: #6a7376;
+  font-size: 12px;
+  line-height: 1.85;
+}
+.credits b {
+  color: #34474b;
+  margin-right: 10px;
+}
+.credits a {
+  color: #346672;
+  text-underline-offset: 3px;
+  text-decoration-color: #b4cdd1;
+}
+.credits > span {
+  flex-basis: 100%;
+}
+.chart-title h2 {
+  font-family: Georgia, "Microsoft YaHei", serif;
+  font-size: 24px;
+}
+.chart-title h2 span {
+  font:
+    14px "Microsoft YaHei",
+    sans-serif;
+}
+.chart .plot {
+  height: clamp(370px, calc(100dvh - 401px), 730px);
+}
+.chart.expanded .plot {
+  height: auto;
+}
+@media (max-width: 780px) {
+  .chart-title h2 {
+    font-size: 18px;
+  }
+  .credits {
+    gap: 3px;
+  }
+  .chart .plot {
+    height: 370px;
+  }
+}
+@media (max-width: 570px) {
+  .chart .toolbar .ranges {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .ranges button {
+    padding: 6px 0;
   }
 }

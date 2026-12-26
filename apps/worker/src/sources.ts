@@ -68,8 +68,30 @@ export function table(
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-const data = "https://cdn.jsdelivr.net/gh/datasets/";
-const goldUrl = data + "gold-prices@main/data/monthly.csv";
+const london: Source = {
+  id: "XUDLGPD",
+  code: "XUDLGPD",
+  asset: "gold",
+  provider: "Bank of England",
+  frequency: "D",
+  basis: "伦敦黄金美元价",
+  url: "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/1975&Dateto=31/May/2017&SeriesCodes=XUDLGPD&CSVF=TN&UsingCodes=Y&VPD=Y&VFD=N",
+  read: (body) => {
+    const months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+    const csv = body.replace(
+      /^(\d{1,2}) ([A-Za-z]{3}) (\d{4}),/gm,
+      (_, day, month, year) =>
+        [
+          year,
+          String(months.indexOf(month) + 1).padStart(2, "0"),
+          day.padStart(2, "0"),
+        ].join("-") + ",",
+    );
+    return table(csv, "D", "date", "xudlgpd", true).filter(
+      (r) => r.date >= "1979-10-01" && r.date < "2017-06-01",
+    );
+  },
+};
 export const historySources: Source[] = [
   {
     id: "stevedata",
@@ -82,58 +104,8 @@ export const historySources: Source[] = [
     read: (b) =>
       table(b, "D", "date", "value").filter((r) => r.date >= "1896-10-07"),
   },
-  {
-    id: "shiller",
-    code: "SP500",
-    provider: "Shiller · DataHub",
-    asset: "sp",
-    frequency: "M",
-    basis: "月均，早期为历史重构",
-    url: data + "s-and-p-500@main/data/data.csv",
-    read: (b) => table(b, "M", "date", "sp500"),
-  },
-  {
-    id: "green",
-    code: "Gold",
-    provider: "Green · DataHub",
-    asset: "gold",
-    frequency: "Y",
-    basis: "年度平均金价",
-    url: goldUrl,
-    read: (b) => {
-      const rows = table(b, "M", "date", "price").filter(
-        (r) => r.date < "1960",
-      );
-      // DataHub 将同一年度价格列在十二个月中。先验证，再按年保存一次。
-      return rows
-        .filter((r) => r.date.endsWith("01-01"))
-        .map((r, k) => {
-          const year = rows.slice(k * 12, k * 12 + 12);
-          if (
-            year.length !== 12 ||
-            year.some(
-              (t) =>
-                t.value !== r.value ||
-                t.date.slice(0, 4) !== r.date.slice(0, 4),
-            )
-          )
-            throw Error("历史金价的年度结构发生变化");
-          return r;
-        });
-    },
-  },
-  {
-    id: "worldbank",
-    code: "Gold",
-    provider: "World Bank · DataHub",
-    asset: "gold",
-    frequency: "M",
-    basis: "月均金价",
-    url: goldUrl,
-    read: (b) => table(b, "M", "date", "price").filter((r) => r.date >= "1960"),
-  },
+  london,
 ];
-
 function fred(code: "DJIA" | "SP500"): Source {
   return {
     id: code,
@@ -149,32 +121,50 @@ function fred(code: "DJIA" | "SP500"): Source {
 export const dailySources: Source[] = [
   fred("DJIA"),
   fred("SP500"),
+
   {
-    id: "GC",
-    code: "GC",
-    provider: "新浪财经",
+    id: "XAU",
+    code: "XAU/USD",
     asset: "gold",
+    provider: "GoldBroker",
     frequency: "D",
-    basis: "COMEX 黄金连续期货收盘",
-    url: "https://stock.finance.sina.com.cn/futures/api/jsonp.php/var%20_/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=GC",
-    read: (b) => {
-      const rows: { date: string; close: string }[] = JSON.parse(
-        b.slice(b.indexOf("["), b.lastIndexOf("]") + 1),
-      );
-      return rows
-        .map((r) => ({ date: period(r.date, "D"), value: value(r.close) }))
-        .sort((a, b) => a.date.localeCompare(b.date));
+    basis: "美元现货黄金收盘",
+    url: "https://goldbroker.com/_api/market-data/historical-spot-prices?metal=XAU&currency=USD&weight_unit=oz&include_fallback=false",
+    read: (body) => {
+      const data = JSON.parse(body);
+      if (
+        data.metal !== "XAU" ||
+        data.currency !== "USD" ||
+        data.weight_unit !== "oz" ||
+        !Array.isArray(data._embedded?.items)
+      )
+        throw Error("现货黄金来源格式或口径变化");
+      const seen = new Set<string>();
+      return data._embedded.items
+        .map((item: { date: string; close: number; weight_unit: string }) => {
+          const date = period(item.date, "D");
+          if (
+            item.weight_unit !== "oz" ||
+            !Number.isFinite(item.close) ||
+            item.close <= 0 ||
+            seen.has(date)
+          )
+            throw Error("现货黄金价格异常或日期重复 " + date);
+          seen.add(date);
+          return { date, value: item.close };
+        })
+        .filter((r: Observation) => r.date >= "2017-06-01")
+        .sort((a: Observation, b: Observation) => a.date.localeCompare(b.date));
     },
   },
 ];
-
 export const cboe: Source = {
   id: "CBOE",
   provider: "Cboe",
   code: "SPX",
   asset: "sp",
   frequency: "D",
-  basis: "标普 500 备用收盘",
+  basis: "标普 500 收盘",
   url: "https://cdn.cboe.com/api/global/us_indices/daily_prices/SPX_History.csv",
   read: (b) =>
     table(
@@ -182,51 +172,5 @@ export const cboe: Source = {
       "D",
       "date",
       "spx",
-    ).filter((r) => r.date >= "2017-01-01"),
+    ).filter((r) => r.date >= "1979-10-01"),
 };
-
-// 原站表格按单元格读取。离线时也接受相同来源的年度表文本摘录。
-function annual(body: string, stock: boolean) {
-  const text = body.replace(/<[^>]+>|&nbsp;/g, " ").replace(/\s+/g, " ");
-  const fields = stock
-    ? /\b(1\d{3})\s+(?:\|\s+)?(\d{1,3},\d{2})(?=\s|$)/g
-    : /\b(1\d{3})\s+\$(\d+\.\d{2})/g;
-  const values = new Map<number, number>();
-  for (const [, year, price] of text.matchAll(fields)) {
-    if (+year < 1792 || +year > 1896) continue;
-    const n = Number(price.replace(",", "."));
-    if (values.has(+year) && values.get(+year) !== n)
-      throw Error("年度报价冲突 " + year);
-    values.set(+year, n);
-  }
-  if (values.size !== 105) throw Error("1792–1896 年表不完整，请检查来源格式");
-  return [...values]
-    .sort(([a], [b]) => a - b)
-    .map(([year, value]) => ({ date: year + "-01-01", value }));
-}
-export const backcast: Source[] = [
-  {
-    id: "dow-backcast",
-    provider: "Wikipedia DE",
-    code: "DJIA backcast",
-    asset: "dow",
-    frequency: "Y",
-    basis: "历史股市回推 · 年末",
-    url: "https://de.wikipedia.org/wiki/Dow_Jones_Industrial_Average",
-    read: (b) =>
-      annual(
-        b.split("Jährliche Entwicklung").at(-1)!.split("</table>")[0],
-        true,
-      ),
-  },
-  {
-    id: "gold-close",
-    provider: "OnlyGold",
-    code: "Gold close",
-    asset: "gold",
-    frequency: "Y",
-    basis: "年末金价",
-    url: "https://onlygold.com/gold-prices/historical-gold-prices/",
-    read: (b) => annual(b, false),
-  },
-];

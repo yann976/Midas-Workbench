@@ -6,9 +6,7 @@ import {
   TooltipComponent,
   GridComponent,
   DataZoomComponent,
-  MarkLineComponent,
   MarkPointComponent,
-  MarkAreaComponent,
   GraphicComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
@@ -20,9 +18,7 @@ use([
   GridComponent,
   TooltipComponent,
   DataZoomComponent,
-  MarkLineComponent,
   MarkPointComponent,
-  MarkAreaComponent,
   GraphicComponent,
 ]);
 const events = [
@@ -37,6 +33,7 @@ const color = "#b36508",
   day = 86400000;
 export type WindowRange = [number, number];
 type Props = {
+  label: string;
   series: ChartData;
   log: boolean;
   range: WindowRange;
@@ -108,7 +105,14 @@ function flagGraphics(chart: ECharts, series: ChartData, range: WindowRange) {
   }
   return graphics;
 }
-export default function Plot({ series, log, range, zoom, flags }: Props) {
+export default function Plot({
+  label,
+  series,
+  log,
+  range,
+  zoom,
+  flags,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const instance = useRef<ECharts | null>(null);
   const selection = useRef<HTMLDivElement>(null);
@@ -142,7 +146,7 @@ export default function Plot({ series, log, range, zoom, flags }: Props) {
   useEffect(() => {
     const chart = init(ref.current!);
     instance.current = chart;
-    const { points, segments } = series;
+    const { points } = series;
     const first = Date.parse(points[0].date),
       end = Date.parse(points.at(-1)!.date);
     const data = points.map((p) => [Date.parse(p.date), p.value]);
@@ -156,6 +160,18 @@ export default function Plot({ series, log, range, zoom, flags }: Props) {
         min: first,
         max: end,
         boundaryGap: false,
+        axisPointer: {
+          snap: true,
+          label: {
+            show: true,
+            formatter: ({ value }: { value: number }) => iso(value),
+            backgroundColor: "#153441",
+            color: "#fff",
+            fontWeight: 600,
+            padding: [6, 10],
+            margin: 5,
+          },
+        },
         splitNumber: 8,
         axisLabel: {
           ...axis,
@@ -210,14 +226,16 @@ export default function Plot({ series, log, range, zoom, flags }: Props) {
       ].map((z) => ({
         ...z,
         filterMode: "filter",
-        minValueSpan: Math.min(7 * day, end - first),
+        minValueSpan: Math.min(92 * day, end - first),
         startValue: first,
         endValue: end,
       })),
       tooltip: {
         trigger: "axis",
         confine: true,
-        renderMode: "richText",
+        renderMode: "html",
+        className: "ratio-value",
+        transitionDuration: 0,
         backgroundColor: "#fffefb",
         borderWidth: 1,
         borderColor: "#dcae61",
@@ -230,20 +248,7 @@ export default function Plot({ series, log, range, zoom, flags }: Props) {
         formatter: (items: { dataIndex: number }[]) => {
           const p = points[items[0]?.dataIndex];
           if (!p) return "";
-          const s = segments[p.segment];
-          return [
-            p.date.slice(0, s.freq === "Y" ? 4 : s.freq === "M" ? 7 : 10) +
-              "   " +
-              s.basis,
-            "指数   " + (p.numerator?.toFixed(2) ?? "缺失") + " 点",
-            "黄金   " + (p.denominator?.toFixed(2) ?? "缺失") + " USD/oz",
-            s.stock + " / " + s.gold,
-            p.value === null
-              ? p.status === "missing_component"
-                ? "缺少同期数据"
-                : "金价无效"
-              : "比率   " + p.value.toFixed(4) + " oz",
-          ].join("\n");
+          return label + "   " + (p.value === null ? "—" : p.value.toFixed(4));
         },
       },
       series: [
@@ -256,43 +261,6 @@ export default function Plot({ series, log, range, zoom, flags }: Props) {
           clip: true,
           lineStyle: { color, width: 2 },
           itemStyle: { color },
-          markArea: {
-            silent: true,
-            itemStyle: { color: "rgba(202,151,65,.09)" },
-            label: {
-              position: "insideTop",
-              formatter: "回推参照 · 年末",
-              color: "#996629",
-              fontSize: 11,
-            },
-            data:
-              segments[0].stock === "dow-backcast"
-                ? [[{ xAxis: first }, { xAxis: Date.UTC(1897, 0, 1) }]]
-                : [],
-          },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: { color: "#c6beb0", type: "dashed", width: 1 },
-            label: {
-              position: "insideStartTop",
-              formatter: "{b}",
-              color: "#796c57",
-              fontSize: 10,
-              backgroundColor: "#ffffffd9",
-              padding: 3,
-            },
-            data: segments
-              .slice(1)
-              .filter((s) => s.stock !== "CBOE")
-              .map((s) => ({
-                xAxis: Date.parse(s.from),
-                name:
-                  s.from.slice(0, 4) +
-                  " · " +
-                  { D: "日频", M: "月均", Y: "年均" }[s.freq],
-              })),
-          },
         },
       ],
     });
@@ -370,7 +338,7 @@ export default function Plot({ series, log, range, zoom, flags }: Props) {
       cancel();
       chart.dispose();
     };
-  }, [series, log, zoom, flags]);
+  }, [series, log, zoom, flags, label]);
   useEffect(() => {
     const chart = instance.current!;
     function draw() {

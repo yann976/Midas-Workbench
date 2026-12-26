@@ -26,7 +26,7 @@ export function verifiedTail(rows: readonly Row[]) {
         .filter((r) => r.id === id && r.value !== null && r.value > 0)
         .map((r) => r.date),
     );
-  const gold = dates("GC"),
+  const gold = dates("XAU"),
     dow = dates("DJIA");
   return other.filter(
     (r) =>
@@ -99,3 +99,44 @@ export function joinPeriods(rows: readonly Row[], segments: Segment[]) {
   return { segments, points };
 }
 export type ChartData = ReturnType<typeof joinPeriods>;
+
+// 必须先在同一天配对，再选月内最后一个有效值。单边休市不借用前日分量。
+export function monthEnds(
+  rows: readonly Row[],
+  segments: Segment[],
+): ChartData {
+  const paired = joinPeriods(
+    rows,
+    segments.map((s) => ({ ...s, freq: "D" })),
+  );
+  const months = new Map<string, ChartData["points"][number]>();
+  for (const p of paired.points) {
+    const day = new Date(p.date).getUTCDay();
+    if (day === 0 || day === 6) continue;
+    const key = p.date.slice(0, 7);
+    const prev = months.get(key);
+    if (!prev || p.value !== null || prev.value === null) months.set(key, p);
+  }
+  const points: ChartData["points"] = [];
+  for (const p of months.values()) {
+    const prev = points.at(-1);
+    if (prev) {
+      const cursor = new Date(prev.date);
+      cursor.setUTCDate(1);
+      while (
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1) <
+        Date.parse(p.date.slice(0, 7) + "-01")
+      ) {
+        points.push({
+          date: cursor.toISOString().slice(0, 10),
+          segment: prev.segment,
+          numerator: null,
+          denominator: null,
+          ...ratio(null, null),
+        });
+      }
+    }
+    points.push(p);
+  }
+  return { segments, points };
+}
