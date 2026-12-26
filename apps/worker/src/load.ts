@@ -4,9 +4,14 @@ import type { Source } from "./sources.js";
 export async function download(url: string, request = fetch) {
   for (let i = 0; ; i++) {
     try {
-      const r = await request(url, { signal: AbortSignal.timeout(45000) });
+      const zip = url.endsWith(".zip") || url.includes("/public-api/zip/");
+      const r = await request(url, {
+        signal: AbortSignal.timeout(zip ? 300000 : 45000),
+      });
       if (!r.ok) throw Error("HTTP " + r.status);
-      return await r.text();
+      return zip
+        ? "base64:" + Buffer.from(await r.arrayBuffer()).toString("base64")
+        : await r.text();
     } catch (e) {
       if (i >= 2) throw e;
       await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** i));
@@ -18,7 +23,7 @@ export async function load(
   db: DB,
   source: Source,
   job: string,
-  get = download,
+  get: typeof download = source.retrieve ?? download,
 ) {
   const run = await startRun(db, source, job);
   try {
@@ -49,7 +54,8 @@ export async function batch(db: DB, sources: Source[], job: string) {
   const results = await Promise.allSettled(
     sources.map(async (s) => {
       const result = await load(db, s, job, (url) => {
-        if (!cache.has(url)) cache.set(url, download(url));
+        if (!cache.has(url))
+          cache.set(url, s.retrieve ? s.retrieve() : download(url));
         return cache.get(url)!;
       });
       console.log(result);

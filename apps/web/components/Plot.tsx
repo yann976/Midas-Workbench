@@ -11,6 +11,7 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import type { ChartData } from "@midas/shared";
+import { chartPalettes, type ChartPalette, type ThemeId } from "../lib/themes";
 
 use([
   LineChart,
@@ -22,15 +23,23 @@ use([
   GraphicComponent,
 ]);
 const events = [
-  ["1929-09-03", "1929 股市高点"],
+  ["1968-03-17", "伦敦金池解体"],
   ["1971-08-15", "美元与黄金脱钩"],
+  ["1973-10-17", "石油危机"],
   ["1980-01-21", "1980 黄金高点"],
+  ["1985-09-22", "广场协议"],
+  ["1991-12-26", "苏联解体"],
   ["2000-03-10", "互联网泡沫"],
+  ["2001-12-11", "中国入世"],
   ["2008-09-15", "雷曼破产"],
+  ["2011-08-05", "美债降级"],
   ["2020-03-11", "新冠疫情"],
+  ["2022-02-24", "俄乌冲突"],
 ];
-const color = "#b36508",
-  day = 86400000;
+const day = 86400000,
+  gridLeft = 14,
+  gridRight = 68,
+  gridBottom = 104;
 export type WindowRange = [number, number];
 type Props = {
   label: string;
@@ -39,11 +48,46 @@ type Props = {
   range: WindowRange;
   zoom: (r: WindowRange) => void;
   flags: boolean;
+  guides?: number[];
+  theme?: ThemeId;
 };
 const iso = (n: number) => new Date(n).toISOString().slice(0, 10);
 
-function flagGraphics(chart: ECharts, series: ChartData, range: WindowRange) {
-  const width = chart.getWidth() - 58;
+function guideGraphics(
+  chart: ECharts,
+  guides: number[],
+  top: number,
+  bottom: number,
+  palette: ChartPalette,
+) {
+  const x2 = chart.getWidth() - gridRight;
+  const elements = [];
+  for (const [i, value] of guides.entries()) {
+    const y = chart.convertToPixel({ yAxisIndex: 0 }, value) as number;
+    if (!Number.isFinite(y) || y < top + 2 || y > bottom - 2) continue;
+    elements.push({
+      type: "line",
+      silent: true,
+      z: 5,
+      shape: { x1: gridLeft, y1: y, x2, y2: y },
+      style: {
+        stroke: palette.guideColors?.[i] ?? palette.guideLine,
+        lineWidth: 1.25,
+        lineDash: [6, 4],
+        opacity: 0.85,
+      },
+    });
+  }
+  return elements;
+}
+
+function flagGraphics(
+  chart: ECharts,
+  series: ChartData,
+  range: WindowRange,
+  palette: ChartPalette,
+) {
+  const width = chart.getWidth() - gridRight - 1;
   const lanes = [-1000, -1000];
   const graphics = [];
   for (const [date, label] of events) {
@@ -74,19 +118,19 @@ function flagGraphics(chart: ECharts, series: ChartData, range: WindowRange) {
         type: "line",
         silent: true,
         shape: { x1: left + w / 2, y1: top + 20, x2: x, y2: y },
-        style: { stroke: "#cb8b36", lineWidth: 1, lineDash: [4, 3] },
+        style: { stroke: palette.flagLine, lineWidth: 1, lineDash: [4, 3] },
       },
       {
         type: "circle",
         silent: true,
         shape: { cx: x, cy: y, r: 3 },
-        style: { fill: color, stroke: "#fff" },
+        style: { fill: palette.line, stroke: palette.dotStroke },
       },
       {
         type: "rect",
         silent: true,
         shape: { x: left, y: top, width: w, height: 21, r: 2 },
-        style: { fill: "#fff7e6", stroke: "#dda345" },
+        style: { fill: palette.flagBg, stroke: palette.flagBorder },
       },
       {
         type: "text",
@@ -95,10 +139,10 @@ function flagGraphics(chart: ECharts, series: ChartData, range: WindowRange) {
           x: left + w / 2,
           y: top + 11,
           text: label,
-          fill: "#874907",
+          fill: palette.flagText,
           align: "center",
           verticalAlign: "middle",
-          font: '12px "Microsoft YaHei",sans-serif',
+          font: '12px "Microsoft YaHei UI","Microsoft YaHei",sans-serif',
         },
       },
     );
@@ -112,10 +156,16 @@ export default function Plot({
   range,
   zoom,
   flags,
+  guides = [],
+  theme = "light",
 }: Props) {
+  const palette = chartPalettes[theme];
+  const plotRef = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const instance = useRef<ECharts | null>(null);
   const selection = useRef<HTMLDivElement>(null);
+  const crossLine = useRef<HTMLDivElement>(null);
+  const crossTag = useRef<HTMLDivElement>(null);
   const [min, max] = range;
   // 单独按日期绘制导航缩略图，避免内置阴影把缺值画成零。
   const preview = useMemo(() => {
@@ -150,11 +200,21 @@ export default function Plot({
     const first = Date.parse(points[0].date),
       end = Date.parse(points.at(-1)!.date);
     const data = points.map((p) => [Date.parse(p.date), p.value]);
-    const axis = { color: "#444443", fontSize: 12, fontFamily: "Arial" };
+    const byTime = new Map(points.map((p) => [Date.parse(p.date), p]));
+    const axis = {
+      color: palette.axisText,
+      fontSize: 12,
+      fontFamily: "Arial",
+    };
     chart.setOption({
       animation: false,
       useUTC: true,
-      grid: { left: 14, right: 57, top: flags ? 66 : 22, bottom: 104 },
+      grid: {
+        left: gridLeft,
+        right: gridRight,
+        top: flags ? 66 : 22,
+        bottom: gridBottom,
+      },
       xAxis: {
         type: "time",
         min: first,
@@ -165,8 +225,8 @@ export default function Plot({
           label: {
             show: true,
             formatter: ({ value }: { value: number }) => iso(value),
-            backgroundColor: "#153441",
-            color: "#fff",
+            backgroundColor: palette.pointerBg,
+            color: palette.pointerText,
             fontWeight: 600,
             padding: [6, 10],
             margin: 5,
@@ -182,7 +242,7 @@ export default function Plot({
             return iso(n).slice(0, length < 120 ? 10 : length < 850 ? 7 : 4);
           },
         },
-        axisLine: { lineStyle: { color: "#72624e" } },
+        axisLine: { lineStyle: { color: palette.axisLine } },
         axisTick: { show: false },
       },
       yAxis: {
@@ -196,7 +256,7 @@ export default function Plot({
           margin: 10,
           formatter: (n: number) => Number(n.toPrecision(4)).toString(),
         },
-        splitLine: { lineStyle: { color: "#e9e7e2" } },
+        splitLine: { lineStyle: { color: palette.splitLine } },
       },
       dataZoom: [
         {
@@ -207,19 +267,23 @@ export default function Plot({
         },
         {
           type: "slider",
-          left: 14,
-          right: 57,
+          left: gridLeft,
+          right: gridRight,
           bottom: 12,
           height: 48,
           showDataShadow: false,
           brushSelect: false,
           backgroundColor: "transparent",
-          borderColor: "#e9dfcf",
-          fillerColor: "rgba(204,135,28,.12)",
+          borderColor: palette.sliderBorder,
+          fillerColor: palette.sliderFill,
           handleSize: "80%",
-          handleStyle: { color: "#e0ae55", borderColor: color },
+          handleStyle: {
+            color: palette.sliderHandle,
+            borderColor: palette.line,
+          },
           moveHandleSize: 5,
-          moveHandleStyle: { color: "#dfc08c" },
+          moveHandleStyle: { color: palette.sliderMove },
+          textStyle: { color: palette.axisText },
           showDetail: true,
           labelFormatter: iso,
         },
@@ -236,15 +300,15 @@ export default function Plot({
         renderMode: "html",
         className: "ratio-value",
         transitionDuration: 0,
-        backgroundColor: "#fffefb",
+        backgroundColor: palette.tooltipBg,
         borderWidth: 1,
-        borderColor: "#dcae61",
+        borderColor: palette.tooltipBorder,
         padding: 12,
         axisPointer: {
           type: "line",
-          lineStyle: { color: "#9c7742", type: "dashed" },
+          lineStyle: { color: palette.pointerLine, type: "dashed" },
         },
-        textStyle: { color: "#3f3525", fontSize: 13, lineHeight: 22 },
+        textStyle: { color: palette.tooltipText, fontSize: 13, lineHeight: 22 },
         formatter: (items: { dataIndex: number }[]) => {
           const p = points[items[0]?.dataIndex];
           if (!p) return "";
@@ -259,8 +323,8 @@ export default function Plot({
           connectNulls: false,
           data,
           clip: true,
-          lineStyle: { color, width: 2 },
-          itemStyle: { color },
+          lineStyle: { color: palette.line, width: 2 },
+          itemStyle: { color: palette.line },
         },
       ],
     });
@@ -272,14 +336,51 @@ export default function Plot({
       clearTimeout(timer);
       timer = setTimeout(() => zoom([z.startValue, z.endValue]), 75);
     });
+    function clearHover() {
+      if (plotRef.current) delete plotRef.current.dataset.hoverY;
+      if (crossLine.current) crossLine.current.style.display = "none";
+      if (crossTag.current) crossTag.current.style.display = "none";
+    }
+    chart.on("updateAxisPointer", (event: unknown) => {
+      const info = (event as { axesInfo?: { value?: number }[] }).axesInfo?.[0];
+      const v = info?.value;
+      const p = typeof v === "number" ? byTime.get(Math.round(v)) : undefined;
+      if (!p || p.value === null) {
+        clearHover();
+        return;
+      }
+      const top = flags ? 66 : 22;
+      const bottom = chart.getHeight() - gridBottom;
+      const [, py] = chart.convertToPixel({ gridIndex: 0 }, [
+        Date.parse(p.date),
+        p.value,
+      ]) as number[];
+      if (!Number.isFinite(py) || py < top || py > bottom) {
+        clearHover();
+        return;
+      }
+      const text = p.value.toFixed(4);
+      if (plotRef.current) plotRef.current.dataset.hoverY = text;
+      if (crossLine.current) {
+        crossLine.current.style.display = "block";
+        crossLine.current.style.top = Math.round(py) + "px";
+      }
+      if (crossTag.current) {
+        const clamped = Math.max(top, Math.min(py - 12, bottom - 24));
+        crossTag.current.style.display = "flex";
+        crossTag.current.style.top = Math.round(clamped) + "px";
+        crossTag.current.textContent = text;
+      }
+    });
+    chart.on("globalout", clearHover);
     // 只在主绘图区处理鼠标框选，导航器本身仍由 ECharts 管理。
     const canvas = ref.current!;
     const box = selection.current!;
     let anchor: number | undefined;
     const local = (e: PointerEvent) =>
       Math.min(
-        chart.getWidth() - 57,
-        Math.max(14, e.clientX - canvas.getBoundingClientRect().left),
+        chart.getWidth() - gridRight,
+        Math.max(gridLeft, e.clientX - canvas.getBoundingClientRect().left),
       );
     function down(e: PointerEvent) {
       if (
@@ -338,7 +439,7 @@ export default function Plot({
       cancel();
       chart.dispose();
     };
-  }, [series, log, zoom, flags, label]);
+  }, [series, log, zoom, flags, label, palette]);
   useEffect(() => {
     const chart = instance.current!;
     function draw() {
@@ -377,7 +478,11 @@ export default function Plot({
               silent: true,
               symbol: "circle",
               symbolSize: 8,
-              itemStyle: { color, borderColor: "#fff", borderWidth: 1.5 },
+              itemStyle: {
+                color: palette.line,
+                borderColor: palette.dotStroke,
+                borderWidth: 1.5,
+              },
               label: { show: false },
               data: last
                 ? [{ coord: [Date.parse(last.date), last.value] }]
@@ -386,12 +491,34 @@ export default function Plot({
           },
         ],
       });
+      const top = flags ? 66 : 22;
+      const bottom = chart.getHeight() - gridBottom;
+      const visibleGuides = guideGraphics(chart, guides, top, bottom, palette);
+      if (plotRef.current) {
+        delete plotRef.current.dataset.hoverY;
+        if (crossLine.current) crossLine.current.style.display = "none";
+        if (crossTag.current) crossTag.current.style.display = "none";
+        plotRef.current.dataset.guides = guides
+          .filter((v) => {
+            const y = chart.convertToPixel({ yAxisIndex: 0 }, v) as number;
+            return Number.isFinite(y) && y >= top + 2 && y <= bottom - 2;
+          })
+          .join(",");
+      }
       chart.setOption(
         {
-          graphic: {
-            id: min + "-" + max + "-" + chart.getWidth(),
-            elements: flags ? flagGraphics(chart, series, [min, max]) : [],
-          },
+          graphic: [
+            {
+              id: "static-" + min + "-" + max + "-" + chart.getWidth(),
+              type: "group",
+              children: [
+                ...visibleGuides,
+                ...(flags
+                  ? flagGraphics(chart, series, [min, max], palette)
+                  : []),
+              ],
+            },
+          ],
         },
         { replaceMerge: ["graphic"] },
       );
@@ -403,15 +530,15 @@ export default function Plot({
     });
     observer.observe(ref.current!);
     return () => observer.disconnect();
-  }, [min, max, series, flags, log, zoom]);
+  }, [min, max, series, flags, log, zoom, guides, palette]);
   return (
-    <div className="plot">
+    <div className="plot" ref={plotRef}>
       <div
         style={{
           position: "absolute",
           bottom: 12,
-          left: 14,
-          right: 57,
+          left: gridLeft,
+          right: gridRight,
           height: 48,
         }}
         aria-hidden
@@ -424,7 +551,7 @@ export default function Plot({
         >
           <path
             d={preview}
-            stroke="#ce923b"
+            stroke={palette.preview}
             strokeWidth="1"
             fill="none"
             vectorEffect="non-scaling-stroke"
@@ -432,6 +559,8 @@ export default function Plot({
         </svg>
       </div>
       <div className="canvas" ref={ref} aria-label="历史比率走势图" />
+      <div className="cross-y-line" ref={crossLine} aria-hidden />
+      <div className="cross-y-tag" ref={crossTag} aria-hidden />
       <div className="selection" ref={selection} />
     </div>
   );

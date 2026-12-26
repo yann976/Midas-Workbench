@@ -105,3 +105,101 @@ it("同月新报价只更新一个点，周末和无效金价均不参与", () =
     ["2026-02-02", null, "invalid_denominator"],
   ]);
 });
+
+it("1979 年 9 月至 10 月按当天金价分段，不跨月取旧价", () => {
+  const rows = [
+    ["1979-09-27", "am", 30],
+    ["1979-09-28", "am", null],
+    ["1979-10-31", "am", 35],
+    ["1979-10-31", "uk", 40],
+  ] as const;
+  const result = monthEnds(
+    [
+      ...rows.map(([date, id, value]) => ({ id, date, value })),
+      ...["1979-09-27", "1979-09-28", "1979-10-31"].map((date) => ({
+        date,
+        id: "dow",
+        value: 600,
+      })),
+    ],
+    [
+      { from: "1968-04-01", gold: "am", stock: "dow", freq: "M", basis: "AM" },
+      { from: "1979-10-01", gold: "uk", stock: "dow", freq: "M", basis: "UK" },
+    ],
+  );
+  expect(result.points.map((p) => [p.date, p.value])).toEqual([
+    ["1979-09-27", 20],
+    ["1979-10-31", 15],
+  ]);
+});
+
+it("英镑/盎司除以每美元英镑数，缺失和零汇率不借前值", () => {
+  const days = ["1960-05-27", "1960-05-30", "1960-05-31"];
+  const input = days.flatMap((date, i) => [
+    { id: "dow", date, value: 500 + i },
+    { id: "london", date, value: 12.5 },
+    { id: "bis", date, value: [0.25, null, 0][i] },
+  ]);
+  const segment = {
+    from: "1954-03-22",
+    stock: "dow",
+    gold: "london",
+    fx: "bis",
+    freq: "M" as const,
+    basis: "GBP",
+  };
+  expect(monthEnds(input, [segment]).points).toMatchObject([
+    { date: days[0], denominator: 50, value: 10 },
+  ]);
+  expect(
+    monthEnds(
+      input.filter((r) => r.id !== "bis"),
+      [segment],
+    ).points[0].value,
+  ).toBeNull();
+});
+
+it("切换定盘后补充的标普也必须有同日官方报价", () => {
+  expect(verifiedTail(rows, "LBMA_AM")).toEqual([]);
+  expect(
+    verifiedTail(
+      [...rows, { id: "LBMA_AM", date: date(31), value: 2 }],
+      "LBMA_AM",
+    ),
+  ).toHaveLength(1);
+});
+
+it("自 LBMA 首个有效日起仅按官方定盘配对，缺失不回退商业现货", () => {
+  const input = [
+    { id: "DJIA", date: "2026-10-30", value: 40000 },
+    { id: "XAU", date: "2026-10-30", value: 2500 },
+    { id: "DJIA", date: "2026-11-30", value: 42000 },
+    { id: "XAU", date: "2026-11-30", value: 2100 },
+    { id: "LBMA_AM", date: "2026-11-30", value: 2000 },
+    { id: "DJIA", date: "2026-12-30", value: 44000 },
+    { id: "XAU", date: "2026-12-30", value: 2200 },
+  ];
+  const segments = [
+    {
+      from: "2017-06-01",
+      stock: "DJIA",
+      gold: "XAU",
+      freq: "M" as const,
+      basis: "现货",
+    },
+    {
+      from: "2026-11-26",
+      stock: "DJIA",
+      gold: "LBMA_AM",
+      freq: "M" as const,
+      basis: "LBMA",
+    },
+  ];
+  expect(
+    monthEnds(input, segments).points.map((p) => [p.date, p.value]),
+  ).toEqual([
+    ["2026-10-30", 16],
+    ["2026-11-30", 21],
+    ["2026-12-30", null],
+  ]);
+});

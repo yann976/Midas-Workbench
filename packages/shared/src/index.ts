@@ -2,13 +2,14 @@ export type Segment = {
   from: string;
   stock: string;
   gold: string;
+  fx?: string;
   freq: "Y" | "M" | "D";
   basis: string;
   monthlyStock?: boolean;
 };
 type Row = { id: string; date: string; value: number | null };
 // 只核对最新窗口，绝不以备用值替换 FRED 已经发布的历史或空值。
-export function verifiedTail(rows: readonly Row[]) {
+export function verifiedTail(rows: readonly Row[], goldId = "XAU") {
   const main = rows
     .filter((r) => r.id === "SP500")
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -26,7 +27,7 @@ export function verifiedTail(rows: readonly Row[]) {
         .filter((r) => r.id === id && r.value !== null && r.value > 0)
         .map((r) => r.date),
     );
-  const gold = dates("XAU"),
+  const gold = dates(goldId),
     dow = dates("DJIA");
   return other.filter(
     (r) =>
@@ -83,10 +84,17 @@ export function joinPeriods(rows: readonly Row[], segments: Segment[]) {
     const end = segments[segment + 1]?.from ?? "9999-12-31";
     const stocks = periods(rows, s.stock, s, end),
       gold = periods(rows, s.gold, s, end);
+    const fx = s.fx ? periods(rows, s.fx, s, end) : undefined;
     const dates = [...new Set([...stocks.keys(), ...gold.keys()])].sort();
     return dates.map((date) => {
       const numerator = stocks.get(date) ?? null,
-        denominator = gold.get(date) ?? null;
+        quote = gold.get(date) ?? null,
+        rate = fx?.get(date);
+      const denominator = !fx
+        ? quote
+        : quote !== null && rate != null && Number.isFinite(rate) && rate > 0
+          ? quote / rate
+          : null;
       return {
         date,
         segment,

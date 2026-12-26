@@ -1,20 +1,24 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 
 const dir = resolve(".local/pg16");
-const run = (name, ...args) =>
-  execFileSync(
-    resolve(
-      "node_modules/@embedded-postgres/windows-x64/native/bin",
-      name + ".exe",
-    ),
-    args,
-    { stdio: "inherit", windowsHide: true },
+const bin = (name) =>
+  resolve(
+    "node_modules/@embedded-postgres/windows-x64/native/bin",
+    name + ".exe",
   );
-if (process.argv[2] === "stop") run("pg_ctl", "stop", "-D", dir, "-m", "fast");
-else {
+const run = (name, ...args) =>
+  execFileSync(bin(name), args, { stdio: "inherit", windowsHide: true });
+const running = () =>
+  spawnSync(bin("pg_ctl"), ["status", "-D", dir], {
+    stdio: "ignore",
+    windowsHide: true,
+  }).status === 0;
+if (process.argv[2] === "stop") {
+  if (running()) run("pg_ctl", "stop", "-D", dir, "-m", "fast");
+} else {
   mkdirSync(".local", { recursive: true });
   if (!existsSync(dir)) {
     const password = randomBytes(24).toString("hex"),
@@ -46,7 +50,7 @@ else {
     writeFileSync(files[0], writer + read, { flag: "wx" });
     writeFileSync(files[1], read, { flag: "wx" });
   }
-  if (!existsSync(dir + "/postmaster.pid"))
+  if (!running())
     run(
       "pg_ctl",
       "start",

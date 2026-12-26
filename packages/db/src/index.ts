@@ -9,13 +9,14 @@ export function connect(url?: string) {
   );
 }
 export type DB = ReturnType<typeof connect>;
-export type Asset = "dow" | "sp" | "gold";
+export type Asset = "dow" | "sp" | "gold" | "fx";
 export type Frequency = "Y" | "M" | "D";
 export type Series = {
   id: string;
   provider: string;
   code: string;
   asset: Asset;
+  unit?: "GBP/USD" | "GBP/oz";
   frequency: Frequency;
   basis: string;
   url: string;
@@ -25,7 +26,7 @@ export type Observation = { date: string; value: number | null };
 export async function startRun(db: DB, s: Series, job: string) {
   return db.transaction(async (tx) => {
     const dataset = s.provider + "/" + s.frequency;
-    const unit = s.asset === "gold" ? "USD/oz" : "points";
+    const unit = s.unit ?? (s.asset === "gold" ? "USD/oz" : "points");
     await tx.execute(
       sql`insert into providers values(${s.provider}) on conflict do nothing`,
     );

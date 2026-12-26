@@ -8,8 +8,10 @@
     "cli": "tsx src/index.ts"
   },
   "dependencies": {
-    "@midas/shared": "workspace:*",
     "@midas/db": "workspace:*",
-    "csv-parse": "^6.1.0"
+    "@midas/shared": "workspace:*",
+    "csv-parse": "^6.1.0",
+    "fflate": "0.8.4",
+    "playwright-core": "1.66.1"
   }
 }

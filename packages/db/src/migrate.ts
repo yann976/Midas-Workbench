@@ -3,12 +3,13 @@ import { connect } from "./index.js";
 
 const db = connect(process.env.DATABASE_URL);
 try {
-  const ddl = await readFile(
-    new URL("../migrations/001.sql", import.meta.url),
-    "utf8",
+  const migrations = await Promise.all(
+    ["001", "002"].map((n) =>
+      readFile(new URL(`../migrations/${n}.sql`, import.meta.url), "utf8"),
+    ),
   );
   await db.$client.begin(async (tx) => {
-    await tx.unsafe(ddl).simple();
+    for (const ddl of migrations) await tx.unsafe(ddl).simple();
     const read = new URL(process.env.READ_DATABASE_URL!);
     if (read.username !== "midas_reader" || !read.password)
       throw Error("请配置 midas_reader 只读连接");
