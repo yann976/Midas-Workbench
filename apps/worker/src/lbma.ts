@@ -5,11 +5,24 @@ import { period } from "./sources.js";
 // 与普通访客相同，只读取公开页面本身加载的图表及当天报价。
 const pageUrl =
   "https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices";
-async function publicPrices() {
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || "chrome",
+
+export function launchOptions(env: NodeJS.ProcessEnv = process.env) {
+  const executablePath = env.BROWSER_EXECUTABLE_PATH?.trim();
+  if (executablePath) {
+    return {
+      executablePath,
+      headless: true,
+      args: ["--no-sandbox", "--disable-dev-shm-usage"],
+    };
+  }
+  return {
+    channel: env.BROWSER_CHANNEL || "chrome",
     headless: true,
-  });
+  };
+}
+
+async function publicPrices() {
+  const browser = await chromium.launch(launchOptions());
   try {
     const page = await browser.newPage();
     const [chart, today] = await Promise.all([

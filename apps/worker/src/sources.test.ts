@@ -1,6 +1,7 @@
 import { zipSync, strToU8 } from "fflate";
 import { it, expect } from "vitest";
 import {
+  launchOptions,
   parseLondonArchive,
   historySources,
   commercialHistory,
@@ -99,4 +100,22 @@ it("每日用 LBMA 公开美元上午价，拒绝锁定、非正、重复和摘�
   ])
     expect(() => read(invalid)).toThrow();
   expect(() => read([q], "1700")).toThrow();
+});
+
+it("LBMA 浏览器启动参数支持 Linux 系统 Chromium 路径并兼容默认通道", () => {
+  expect(launchOptions({})).toEqual({ channel: "chrome", headless: true });
+  expect(launchOptions({ BROWSER_CHANNEL: "msedge" })).toEqual({
+    channel: "msedge",
+    headless: true,
+  });
+  expect(
+    launchOptions({
+      BROWSER_EXECUTABLE_PATH: "/usr/bin/chromium",
+      BROWSER_CHANNEL: "chrome",
+    }),
+  ).toEqual({
+    executablePath: "/usr/bin/chromium",
+    headless: true,
+    args: ["--no-sandbox", "--disable-dev-shm-usage"],
+  });
 });

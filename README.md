@@ -28,11 +28,15 @@ pnpm build
 - 1954 年 3 月 22 日至 1968 年 3 月 14 日取 [Fergal O’Connor, Daily GBP Gold Price 1919-68, Mendeley Data v2](https://data.mendeley.com/datasets/ddcsmwkfxw/2)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)），只截取[伦敦复市后](https://www.lbma.org.uk/alchemist/issue-95/after-the-war-is-over-the-london-gold-market-reopens-1954-1968)的定盘记录，除以 [BIS 同日每美元英镑数](https://data.bis.org/topics/XRU/BIS%2CWS_XRU%2C1.0/D.GB.GBP.A)换算。1968 年 4 月至 1979 年 9 月取 [GOLDAMGBD228NLBM 伦敦上午定盘存档](https://raw.githubusercontent.com/Jgallo-R/Clase4R4DS/master/GOLDAMGBD228NLBM.csv.txt)，已比对两份转载并校验摘要。此后至 2017 年 5 月用英格兰银行。早期股指与定盘的历史副本不等同于官方直供。
 - `pnpm worker daily` 采集 2017 年起的 FRED [DJIA](https://fred.stlouisfed.org/series/DJIA)、[SP500](https://fred.stlouisfed.org/series/SP500) 以及 [LBMA 公开美元上午定盘价](https://www.lbma.org.uk/prices-and-data/lbma-precious-metal-prices)（通过本机 Chrome 读取公开图表与当日摘要，不访问登录区；可用 `BROWSER_CHANNEL` 指定浏览器通道，也可运行 `pnpm worker lbma` 单独更新）。自首个本地有效 LBMA 定盘日起仅按官方定盘配对，禁止回退商业现货，滚动窗口外的既有记录持久化保存在本地，长期停机期间保留缺口。商业报价与 LBMA 定盘可有差异，仅用于本地研究。
 - `pnpm worker verify` 单独更新 Cboe，日更也会执行。FRED 最近 30 个有效交易日与 Cboe 完全一致，且有同日道指与金价时才补充尚未发布的标普尾部，已发布空值不补。
-- 调度进程每天北京时间 10 点运行。启动时若任一日频序列超过 24 小时未采集则补跑。源站滚动窗口有限，首次初始化或长期离线后需检查覆盖期。可手动重试，重复值不会新增观测版本。修订以本机实际采集时间记录，无法回推首次采集前的历史发布版本。
+- 调度进程每天北京时间 10 点运行。启动时自动补齐尚未落库的历史序列，且若任一日频序列超过 24 小时未采集则自动补跑。源站滚动窗口有限，首次初始化或长期离线后需检查覆盖期。可手动重试，重复值不会新增观测版本。修订以本机实际采集时间记录，无法回推首次采集前的历史发布版本。
 - 导入 UTF-8 文件的示例为 `pnpm worker csv "D:\data\gold.csv" gold D USD/oz my-gold`。使用绝对路径，依次指定资产（dow、sp、gold）、频率（Y、M、D）、单位（points 或 USD/oz）和来源标签。日期列 Date 使用 YYYY-MM-DD，月频和年频也可用 YYYY-MM 和 YYYY。数值列使用 Close、Price 或 Value。月线只接受有实际交易日期的 D 序列替代相应分量，请确保自选金价为美元现货。月、年频文件仍可入库。
+
+## Linux VPS 部署
+
+测试 VPS（staging）与正式 VPS（production）使用根目录的 [Dockerfile](./Dockerfile) 与 [docker-compose.yml](./docker-compose.yml) 编排 `postgres`、`migrate`、`web` 与 `worker`。Web 仅绑定宿主机 `127.0.0.1:3100`，数据库不暴露公网端口，提供 `/health` 与 `/ready` 探活接口。完整部署、SSH 隧道访问、备份恢复与回滚步骤见 [Linux VPS 部署手册](./docs/DEPLOY.md)。
 
 ## 验证
 
 启动数据库并迁移后执行 `pnpm lint`、`pnpm typecheck`、`pnpm test` 和 `pnpm build`。测试使用合成数据，无需第三方接口。加载数据并启动应用后，运行 `node e2e/ratios.mjs` 在本机 Chrome 中核对实际图表、只读接口及交互。
 
-[产品规划](./PLAN.md) · [技术架构](./docs/ARCHITECTURE.md) · [贡献指南](./CONTRIBUTING.md) · [开发流程](./docs/WORKFLOW.md)
+[产品规划](./PLAN.md) · [技术架构](./docs/ARCHITECTURE.md) · [部署手册](./docs/DEPLOY.md) · [贡献指南](./CONTRIBUTING.md) · [开发流程](./docs/WORKFLOW.md)
