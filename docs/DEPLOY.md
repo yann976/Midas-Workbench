@@ -17,7 +17,7 @@
 VPS 上极简的持久化目录结构：
 
 ```text
-/srv/midas/production/
+/opt/midas/
 ├── docker-compose.prod.yml   # 纯拉镜像编排（不含 build）
 ├── .env                      # 仅存本机的配置与随机密码（chmod 600）
 ├── data/
@@ -31,15 +31,21 @@ VPS 上极简的持久化目录结构：
 
 ```bash
 # 1) 创建目录（含显式持久化数据目录与备份目录）
-sudo mkdir -p /srv/midas/production/data/postgres /srv/midas/production/backups
-sudo chown -R "$USER:$USER" /srv/midas/production
-cd /srv/midas/production
+sudo mkdir -p /opt/midas/data/postgres /opt/midas/backups
+sudo chown -R "$USER:$USER" /opt/midas
+cd /opt/midas
 
 # 2) 下载编排文件与环境变量模板（无需克隆整仓源码）
 curl -fsSL -o docker-compose.prod.yml \
   https://raw.githubusercontent.com/yann976/Midas-Workbench/main/docker-compose.prod.yml
 curl -fsSL -o .env \
   https://raw.githubusercontent.com/yann976/Midas-Workbench/main/.env.example
+
+# 若机房访问 raw.githubusercontent.com 返回 HTTP 503，可改用 GitHub Contents API 下载同一份文件：
+# curl -fsSL -H "Accept: application/vnd.github.raw+json" -o docker-compose.prod.yml \
+#   "https://api.github.com/repos/yann976/Midas-Workbench/contents/docker-compose.prod.yml?ref=main"
+# curl -fsSL -H "Accept: application/vnd.github.raw+json" -o .env \
+#   "https://api.github.com/repos/yann976/Midas-Workbench/contents/.env.example?ref=main"
 
 # 3) 生成本机专属强随机密码并收紧权限（严禁把真实密码写入 Git 或镜像）
 sed -i "s/replace-with-strong-hex-password/$(openssl rand -hex 24)/" .env
@@ -67,7 +73,7 @@ ss -tlnp | grep 3100   # 应仅看到 127.0.0.1:3100，不能出现 0.0.0.0:3100
 此后每天 `UTC 02:00`（北京时间 `10:00`）会自动增量更新。查看运行日志：
 
 ```bash
-cd /srv/midas/production
+cd /opt/midas
 docker compose -f docker-compose.prod.yml logs -f --tail=100 worker
 docker compose -f docker-compose.prod.yml logs -f --tail=100 web
 ```
@@ -98,7 +104,7 @@ ssh -N -L 13100:127.0.0.1:3100 <user>@<vps-ip>
 ### 升级到最新版本
 
 ```bash
-cd /srv/midas/production
+cd /opt/midas
 # 建议先执行第 6 节备份
 # 若 .env 锁定了具体版本（如 IMAGE_TAG=sha-xxxxxxx 或 v0.1.0），先改好 IMAGE_TAG；若填 main 则直接拉取
 docker compose -f docker-compose.prod.yml pull
@@ -127,10 +133,10 @@ curl -fsS http://127.0.0.1:3100/ready
 ### 每日备份（建议配置 cron）
 
 ```bash
-cd /srv/midas/production
+cd /opt/midas
 docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
   'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' \
-  > "/srv/midas/production/backups/midas-$(date -u +%F).dump"
+  > "/opt/midas/backups/midas-$(date -u +%F).dump"
 ```
 
 建议保留 7 份日备、4 份周备、12 份月备，并定期同步到另一台机器或对象存储。
@@ -138,9 +144,9 @@ docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
 ### 备份恢复
 
 ```bash
-cd /srv/midas/production
+cd /opt/midas
 docker compose -f docker-compose.prod.yml stop web worker
-cat /srv/midas/production/backups/midas-YYYY-MM-DD.dump | \
+cat /opt/midas/backups/midas-YYYY-MM-DD.dump | \
   docker compose -f docker-compose.prod.yml exec -T postgres sh -c \
   'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists'
 docker compose -f docker-compose.prod.yml up -d

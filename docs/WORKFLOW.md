@@ -103,13 +103,26 @@ gh pr checks
 gh pr merge --squash --delete-branch
 ```
 
-### 10. 更新本地 main
+### 10. 更新本地 main（切勿在本地合并进 main）
 
 ```bash
-git -C <主工作目录> pull --ff-only
+git -C D:/Projects/Midas-Workbench pull --ff-only
 ```
 
-确认分支已合并后，再删除本地分支或 worktree。
+- **本地 `main` 只做 `git pull --ff-only` 单向同步**，绝不在本地把功能分支直接合并进 `main`。
+- 合并完成后远程分支会自动删除；若当前开发 worktree（如 `walleye`）保留了 `.local/` 本地数据库，**不要删除该目录**，等下个任务从最新 `main` 切出新分支后，再执行 `git branch -D <旧本地分支>` 清理即可。
+
+### 11. 生产 VPS 升级（5 秒拉取新镜像）
+
+合入 `main` 后，GitHub Actions 的 `Release Images` 会自动发布最新成品镜像到 GHCR（在仓库 **Actions** 页签确认绿灯）。随后在生产 VPS 上拉取即可（无需拉源码或编译）：
+
+```bash
+cd /opt/midas
+docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
+curl -fsS http://127.0.0.1:3100/ready
+```
+
+完整部署、备份与回滚见 [docs/DEPLOY.md](./DEPLOY.md)。
 
 ## 怎么验收（不需要懂代码）
 
@@ -147,7 +160,7 @@ PR 合并发生在 GitHub 上，本地需要 `git pull`。
 
 ## 一句话总结
 
-> 小步开发，走 PR，等 CI，自己验收，Squash 合并，然后回到 main。
+> 建 Issue → 从 `main` 切短分支 → 开发与验收 → 归档规格 → 提 PR 等 CI 绿 → Squash 合并并删远程分支 → 主目录 `pull main` → 等镜像发布后 VPS 5 秒拉新镜像。
 
 ## OpenSpec
 
@@ -164,4 +177,4 @@ openspec validate --all --strict --no-interactive
 openspec validate --archived --strict --no-interactive
 ```
 
-6. 仅提案或部分实现保留活动变更。全部任务验证通过后在交付分支运行 `openspec archive <name>`，检查现行规格合并结果并重跑校验，随实现提交 PR。并行修改同一能力时先对照最新 main 解决规格冲突。
+6. 仅提案或部分实现保留活动变更。**所有功能与细节最终定稿并通过验收后**，再在交付分支运行 `openspec archive <name>`，检查现行规格合并结果并重跑校验，随实现提交 PR（避免归档后再追加未进规格的行为改动）。并行修改同一能力时先对照最新 main 解决规格冲突。

@@ -1,8 +1,8 @@
 # Midas 架构与协作流程
 
-> 状态：v0.2（2026-11-30）
+> 状态：v0.3（2026-12-26）
 > 本文回答两个问题：**系统怎么搭**、**我们怎么协作**。
-> 产品范围与里程碑见 [PLAN.md](../PLAN.md)；协作规则见 [CONTRIBUTING.md](../CONTRIBUTING.md)；新手操作步骤见 [WORKFLOW.md](./WORKFLOW.md)。
+> 产品范围与里程碑见 [PLAN.md](../PLAN.md)；协作规则见 [CONTRIBUTING.md](../CONTRIBUTING.md)；新手操作步骤见 [WORKFLOW.md](./WORKFLOW.md)；VPS 部署步骤见 [DEPLOY.md](./DEPLOY.md)。
 
 ---
 
@@ -34,17 +34,16 @@ Midas 是一个面向个人的全球宏观与金融数据工作台：把增长�
 | 仓库 | `yann976/Midas-Workbench`（Public） |
 | 默认分支 | `main` |
 | `main` 保护 | PR + CI 必须通过，只允许 Squash |
-| 已完成 | 产品规划、协作骨架、架构与流程文档、M0-1 四包工作区及静态检查（Issue #3） |
-| 当前交付 | Issue #11 本机 PostgreSQL 数据底座、股市与黄金比率查询及双视图 |
-| 里程碑 | M0 地基 / M1 数据核心 / M2 工作台 / M3 提醒与上线 |
-| 部署目标 | dev 本机 + staging / production 两台独立 Linux（尚未搭建） |
+| 已完成 | M0-1 四包工作区与静态检查（#3）、M0-2 PostgreSQL 数据底座与股市/黄金比率工作台（#11）、M0-3 Docker Compose 本地回环套件与探活（#13）、M0-4 GHCR 成品镜像发布与零编译部署（#15） |
+| 里程碑 | M0 地基（已完成） / M1 数据核心 / M2 工作台 / M3 提醒与上线 |
+| 部署状态 | dev 本机（Windows 嵌入式 PostgreSQL）+ 生产 Linux VPS（`/opt/midas`，GHCR 成品镜像 Pull 模式，已跑通上线） |
 
 ### 3.1 当前工作区示例
 
-| 目录 | Orca 显示名 | 当前分支 | 用途 |
-|---|---|---|---|
-| `D:/Projects/Midas-Workbench` | `main` | `main` | 集成与发布，不直接开发 |
-| `D:/Projects/Midas-Workbench/walleye` | `m0-1-monorepo` | `feat/3-monorepo-scaffold` | 当前任务的工作区 |
+| 目录 | 用途 | 规则 |
+|---|---|---|
+| `D:/Projects/Midas-Workbench` | `main` 主目录（集成与同步） | 绝不直接开发或在本地合并，仅执行 `git pull --ff-only` |
+| `D:/Projects/Midas-Workbench/walleye` | 日常开发 worktree | 保留 `.local/` 本地数据库与凭据；每次新任务从最新 `main` 切短分支并清理已合并的旧本地分支 |
 
 注意：**目录名、Orca 显示名、Git 分支名是三个不同的东西**，可以不一样。以 `git branch --show-current` 为准。
 
@@ -141,89 +140,78 @@ Next.js 页面 / 图表
 | 双机隔离部署 | dev 本机，staging 与 production 各一台 Linux，互不影响 |
 | 数据源先聚合后直连 | DBnomics 一套适配器覆盖多机构 |
 
-### 4.6 部署与环境（目标）
+### 4.6 部署与环境
 
-采用 **dev 本机 + staging / production 两台独立 Linux** 的结构。不共用机器，不共用数据库。
+当前采用 **dev 本机 + 生产 Linux VPS（`/opt/midas`）的 GHCR 成品镜像 Pull 安全模式**；后续随数据表与模块复杂度提升，再按需增设独立 staging（测试 VPS）与公网 HTTPS/认证。
 
 #### 4.6.1 环境职责
 
 | 环境 | 用途 | 位置 | 部署方式 | 数据 |
 |---|---|---|---|---|
-| **dev** | 日常开发 | Windows + Docker Desktop | 手动 `docker compose up` | 本地样本数据 |
-| **staging** | 预发布验证、迁移演练 | Linux 机器 A | 合并 `main` 后自动部署 | 独立数据库；可定期从 production 恢复 |
-| **production** | 正式使用 | Linux 机器 B | 打 tag + 手动批准 | 正式数据库；每日备份 |
+| **dev** | 日常开发与本机验收 | Windows（嵌入式 PostgreSQL 16） | `.\Midas.cmd` | `.local/pg16` 本地开发库 |
+| **production（当前）** | 个人正式使用 | Linux VPS（`linux/amd64`，`/opt/midas`） | `docker-compose.prod.yml` 直拉 GHCR 成品镜像（Pull 模式） | `/opt/midas/data/postgres` + 每日 `pg_dump` 备份 |
+| **staging（后续按需）** | 复杂迁移演练与预发验证 | 独立 Linux VPS | 拉取 `main` 成品镜像 | 独立数据库；可从 production 备份恢复演练 |
 
-#### 4.6.2 目标拓扑
+#### 4.6.2 实际交付拓扑（Pull 安全模式）
 
 ```mermaid
 flowchart LR
-  Dev["dev<br/>Windows + Docker"] -->|push / PR| GH["GitHub"]
-  GH -->|CI| CI["GitHub Actions"]
-  CI -->|合并 main| IMG["镜像<br/>GHCR"]
-  IMG -->|自动| STG["staging<br/>Linux A"]
-  IMG -->|tag + 手动批准| PRD["production<br/>Linux B"]
+  Dev["dev<br/>Windows 本机"] -->|push / PR| GH["GitHub"]
+  GH -->|PR 检查| CI["GitHub CI<br/>OpenSpec / Lint / Test / Build / Docker"]
+  GH -->|Squash 合并 main / tag| REL["Release Images<br/>构建 linux/amd64"]
+  REL -->|推送无凭据成品| IMG["GHCR<br/>midas-web / midas-worker"]
+  PRD["生产 VPS (/opt/midas)<br/>127.0.0.1:3100"] -->|主动 docker compose pull| IMG
 ```
 
-#### 4.6.3 为什么用两台机器
+核心安全边界：
+- **不向 GitHub Secrets 托管任何生产 VPS 的 SSH 账号或私钥**（Pull 模式，服务器只出不进）。
+- **成品镜像零凭据、零本地数据**；数据库密码只存放在 VPS 本地 `.env`（`chmod 600`）。
+- 当前版本不含登录模块，Web 仅绑定宿主机 `127.0.0.1:3100`（通过本地 SSH 隧道访问），PostgreSQL 不暴露宿主机端口。未来如需挂公网域名，必须先补单用户认证与 Caddy HTTPS。
+
+#### 4.6.3 为什么采用 Pull 模式（与后续双机演进）
 
 | 原因 | 说明 |
 |---|---|
-| 故障隔离 | staging 被压测、迁移或误操作，不影响 production |
-| 资源隔离 | 采集任务、构建、数据库互不抢 CPU/内存 |
-| 迁移演练 | 可以在 staging 用 production 的备份演练升级 |
-| 凭证隔离 | production 的密钥只存在 production |
-| 回滚空间 | 出问题时有独立环境对照排查 |
+| 凭据隔离 | GitHub 仅负责公开代码与无凭据镜像构建，拿不到生产 VPS 的登录权限 |
+| 零编译 5 秒升级 | 镜像已在 GitHub Actions 构建完毕，VPS 只需 `pull && up -d`，不占 VPS 编译内存 |
+| 持久化清晰 | 数据库数据显式落在 `/opt/midas/data/postgres`，升级、重建容器或按 `IMAGE_TAG` 回滚均不丢数据 |
+| 平滑演进 staging | 后续数据模型复杂后，可零改动复用同一套 `docker-compose.prod.yml` 起独立 staging 演练迁移 |
 
-成本上，staging 可以用较小的机器（2C2G / 2C4G），production 建议 2C4G 起。预算紧张时也不要合到一台机器。
-
-#### 4.6.4 部署方式
-
-每台 Linux 机器使用 Docker Compose：
+#### 4.6.4 VPS 部署目录结构
 
 ```text
-/srv/midas/staging/
-  docker-compose.yml
-  .env
-  Caddyfile
-  data/            # PostgreSQL 持久化卷
-
-/srv/midas/production/
-  docker-compose.yml
-  .env
-  Caddyfile
+/opt/midas/
+  docker-compose.prod.yml   # 纯拉镜像编排（不含 build）
+  .env                      # 只存在服务器，权限 600，绝不进 Git 或镜像
   data/
+    postgres/               # PostgreSQL 持久化数据目录
+  backups/                  # 每日 pg_dump 备份
 ```
 
-- 服务：`web` + `worker` + `postgres` + `caddy`
-- 镜像从 GHCR 拉取，标签使用 `sha-<7位提交>` 与 `vX.Y.Z`
-- 配置全部走环境变量；`.env` 只存在服务器，权限 `600`
-- Caddy 负责 HTTPS 与反向代理
-- 数据库不暴露公网，只走 Docker 内部网络
+- 服务：`postgres`（仅内网）+ `migrate`（一次性幂等迁移）+ `web`（仅 `127.0.0.1:3100`，仅持只读 `READ_DATABASE_URL`）+ `worker`（常驻定时采集，启动自动补齐缺失历史）
+- 镜像来源：`ghcr.io/yann976/midas-web` 与 `ghcr.io/yann976/midas-worker`，标签为 `sha-<7位>`、`main`、`vX.Y.Z` 与 `latest`
+- 容器日志统一 `json-file` 轮转（`10m × 3`）
 
 #### 4.6.5 分阶段落地
 
-| 阶段 | 时间 | 做什么 |
+| 阶段 | 状态 | 做什么 |
 |---|---|---|
-| **阶段 0** | 现在（M0–M1） | 不搭 CD。只做可部署性：Dockerfile、compose、`/health`、环境变量、迁移 |
-| **阶段 1** | M1 结束 | 手动 SSH 部署到 staging，跑通一次完整发布 |
-| **阶段 2** | M2–M3 | GitHub Actions 构建镜像 → GHCR → 自动部署 staging；production 用 tag + 手动批准 |
-| **阶段 3** | 上线后 | 备份、监控、恢复演练、依赖升级 |
-
-先手动，再自动化。手动部署跑不通时，不要急着写 CD。
+| **阶段 0** | 已完成 | 可部署性基建：`Dockerfile`、`docker-compose.yml`、`/health`、`/ready`、环境变量、幂等迁移、Linux Chromium 适配 |
+| **阶段 1** | 已完成 | GitHub Actions 自动构建发布 GHCR 成品镜像 + `docker-compose.prod.yml` 在 `/opt/midas` 跑通生产首次部署 |
+| **阶段 2** | 后续按需 | 配置每日自动备份 cron 与恢复演练；按业务复杂度增设独立 staging VPS |
+| **阶段 3** | 公网开放前 | 接入单用户登录认证与 Caddy HTTPS 反向代理后再考虑公网域名暴露 |
 
 #### 4.6.6 发布流程
 
-1. 功能分支提交，开 PR，CI 通过
-2. Squash 合并到 `main`
-3. CI 构建镜像并推送到 GHCR（标签带提交 SHA）
-4. 自动部署到 staging
-5. 在 staging 验收：首页、`/health`、一条真实数据链路
-6. 验收通过，打 tag `vX.Y.Z`
-7. production 部署需要手动批准（GitHub Environments）
-8. 部署 production，跑 smoke test
-9. 异常时回滚到上一个镜像 tag
+1. 本地工作区从最新 `main` 切短分支，按 OpenSpec 完成开发、测试与验收，最后归档规格
+2. 提交并推送分支，开 PR，等待 GitHub CI 全绿（含 `docker compose config` 与镜像构建校验）
+3. 在 GitHub 上 **Squash and merge** 合入 `main`（自动关闭 Issue 并删除远程分支）
+4. 主目录执行 `git -C D:/Projects/Midas-Workbench pull --ff-only` 同步本地 `main`
+5. 等待 `Release Images` 工作流将新成品镜像推送到 GHCR（正式打版可额外推 `vX.Y.Z` tag）
+6. 在生产 VPS `/opt/midas` 执行备份后运行 `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d`
+7. 验证 `/health`、`/ready` 与页面数据；若异常则把 `.env` 的 `IMAGE_TAG` 改回上一个 `sha-<7位>` 或 `vX.Y.Z` 快速回滚
 
-**PR 只跑 CI，不部署。** staging 跟随 `main`，production 只跟随 tag。
+**PR 只跑 CI，不发布镜像，也不部署。**
 
 #### 4.6.7 数据、迁移与备份
 
@@ -416,8 +404,8 @@ git -C D:/Projects/Midas-Workbench pull --ff-only
 
 - CI 配置：`.github/workflows/ci.yml`
 - CI 使用 Node 22 和根 `packageManager` 指定的 pnpm 9.15.9
-- PR 与推送到 main 时执行 OpenSpec 严格校验、冻结安装、四包 lint 和 typecheck
-- CI 使用独立 PostgreSQL 16 服务，执行迁移、测试与 Next.js 构建
+- PR 与推送到 `main` 时执行 OpenSpec 严格校验、冻结安装、四包 `lint` 和 `typecheck`
+- CI 使用独立 PostgreSQL 16 服务，执行迁移、测试与 Next.js 构建，并校验 `docker-compose.yml` / `docker-compose.prod.yml` 及 `web` / `worker` 镜像构建
 
 ### 7.2 常用命令
 
@@ -458,18 +446,17 @@ pnpm typecheck
 
 ## 9. 待完善
 
-- [x] M0-1：monorepo 与工具链
-- [ ] 补充 M0-2 ~ M0-4 的 Issue
+- [x] M0-1：monorepo 与工具链（#3）
+- [x] M0-2 ~ M0-4：数据底座与股金比率（#11）、Docker 套件（#13）、GHCR 成品镜像发布（#15）
 - [x] 确定 Node / pnpm 版本并写入 `package.json`
-- [x] 补充 test / build 脚本并接入 CI
-- [ ] 为公开仓库添加 LICENSE
-- [ ] 数据源授权与使用条款核对
-- [x] 编写 Dockerfile 与本地 `docker-compose.yml`（详见 [DEPLOY.md](./DEPLOY.md)）
-- [ ] 准备 staging / production 两台 Linux 机器
-- [ ] 手动部署一次 staging 并记录 runbook
-- [ ] 接入 GHCR 构建、staging 自动部署、production 手动批准
-- [ ] 建立每日备份与恢复演练
-- [ ] 是否引入 CODEOWNERS / 多 agent review
+- [x] 补充 test / build / Docker 校验脚本并接入 CI
+- [x] 编写 `Dockerfile`、`docker-compose.yml`、`docker-compose.prod.yml` 与 [DEPLOY.md](./DEPLOY.md)
+- [x] 接入 GHCR 自动构建发布并跑通生产 VPS（`/opt/midas`）首次上线
+- [ ] 为 `raw.githubusercontent.com` 增加 5xx 自动回退至 GitHub Contents API（提升新库冷启动稳定性）
+- [ ] 配置生产 VPS 每日 `pg_dump` 定时备份与恢复演练
+- [ ] 为公开仓库添加 LICENSE，核对新增数据源授权与使用条款
+- [ ] 按需推进 M1 新模块（全球总览 / 增长通胀 / 利率信用 / 多序列对比等）
+- [ ] 未来开放公网访问前补齐单用户登录认证、Caddy HTTPS 与独立 staging 演练机
 
 ---
 
@@ -479,3 +466,4 @@ pnpm typecheck
 |---|---|---|
 | 2026-11-28 | v0.1 | 初版：架构、协作模型、流程、术语 |
 | 2026-11-30 | v0.2 | 补充 dev / staging / production 双机部署、CD 分阶段、备份与回滚 |
+| 2026-12-26 | v0.3 | 同步 M0 全部交付状态、GHCR Pull 安全发布模型、`/opt/midas` 生产实机落地与 CI 容器校验 |
