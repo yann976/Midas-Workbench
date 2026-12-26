@@ -431,10 +431,9 @@ pnpm typecheck
 
 ### 7.3 当前 CD 行为
 
-- 尚未启用
-- M1 结束先**手动**部署 staging，跑通一次完整发布
-- M2–M3 再接入 GitHub Actions + GHCR 自动化
-- 详细目标与回滚策略见 §4.6
+- 已接入 GitHub Actions 自动构建并发布 `linux/amd64` 成品镜像至 GHCR（`.github/workflows/release-images.yml`），随 `main` 与 `v*` 标签自动发布
+- 生产/测试 VPS 采用 Pull 安全模式（不向 GitHub 托管任何 VPS SSH 账号或私钥），通过 `docker-compose.prod.yml` 直拉成品镜像、挂载宿主机持久化目录 `./data/postgres` 并从本地 `.env` 注入密码
+- 详细部署、升级、备份与回滚步骤见 [DEPLOY.md](./DEPLOY.md)
 
 ---
 

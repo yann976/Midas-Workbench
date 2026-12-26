@@ -33,7 +33,7 @@ pnpm build
 
 ## Linux VPS 部署
 
-测试 VPS（staging）与正式 VPS（production）使用根目录的 [Dockerfile](./Dockerfile) 与 [docker-compose.yml](./docker-compose.yml) 编排 `postgres`、`migrate`、`web` 与 `worker`。Web 仅绑定宿主机 `127.0.0.1:3100`，数据库不暴露公网端口，提供 `/health` 与 `/ready` 探活接口。完整部署、SSH 隧道访问、备份恢复与回滚步骤见 [Linux VPS 部署手册](./docs/DEPLOY.md)。
+GitHub Actions 在合入 `main` 或推送 `v*` 标签时自动构建并发布 `linux/amd64` 成品镜像至 GHCR（`ghcr.io/yann976/midas-web` 与 `ghcr.io/yann976/midas-worker`，不含任何凭据或数据）。Linux VPS 使用 [docker-compose.prod.yml](./docker-compose.prod.yml) 零编译直拉成品运行，数据库持久化在宿主机 `./data/postgres`，密码仅存 VPS 本地 `.env`（`chmod 600`），Web 仅绑定 `127.0.0.1:3100`，提供 `/health` 与 `/ready` 探活接口。完整部署、SSH 隧道访问、5 秒升级回滚与备份恢复步骤见 [Linux VPS 部署手册](./docs/DEPLOY.md)。
 
 ## 验证
 

@@ -1,0 +1,74 @@
+# 生产 / 测试 VPS 纯拉镜像编排（零源码、零编译，所有凭据仅来自宿主机本地 .env）。
+# 宿主机持久化目录默认位于 ./data/postgres（可通过 .env 中的 DATA_DIR 调整）。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "timezone=UTC"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-midas}
+      POSTGRES_USER: ${POSTGRES_USER:-midas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}
+    volumes:
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-midas} -d ${POSTGRES_DB:-midas}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging: *default-logging
+    restart: unless-stopped
+
+  migrate:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yann976}/midas-worker:${IMAGE_TAG:-main}
+    entrypoint: []
+    command: ["pnpm", "--filter", "@midas/db", "migrate"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-midas}:${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+      READ_DATABASE_URL: postgres://midas_reader:${READ_DB_PASSWORD:?请在 .env 中配置 READ_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
+    restart: "no"
+
+  web:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yann976}/midas-web:${IMAGE_TAG:-main}
+    init: true
+    stop_grace_period: 15s
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3100}:3100"
+    environment:
+      READ_DATABASE_URL: postgres://midas_reader:${READ_DB_PASSWORD:?请在 .env 中配置 READ_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *default-logging
+    restart: unless-stopped
+
+  worker:
+    image: ${IMAGE_REGISTRY:-ghcr.io/yann976}/midas-worker:${IMAGE_TAG:-main}
+    init: true
+    stop_grace_period: 15s
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-midas}:${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+      BROWSER_EXECUTABLE_PATH: /usr/bin/chromium
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *default-logging
+    restart: unless-stopped
