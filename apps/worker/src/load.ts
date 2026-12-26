@@ -70,3 +70,14 @@ export async function batch(db: DB, sources: Source[], job: string) {
   });
   if (failed) throw Error(job + " 采集未全部完成");
 }
+
+export async function missingHistory(db: DB, sources: readonly Source[]) {
+  if (!sources.length) return [];
+  const ids = sources.map((s) => s.id);
+  const existing = await db.$client<{ id: string }[]>`
+    select id from series
+    where id = any(${ids}) and last_updated_at is not null
+  `;
+  const loaded = new Set(existing.map((r) => r.id));
+  return sources.filter((s) => !loaded.has(s.id));
+}

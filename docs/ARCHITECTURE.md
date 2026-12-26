@@ -255,15 +255,15 @@ flowchart LR
 
 #### 4.6.10 可部署性要求（现在就要遵守）
 
-- [ ] 配置全部来自环境变量
-- [ ] 提供 `/health` 和 `/ready`
-- [ ] 日志输出到 stdout
-- [ ] Web 无状态，不依赖本地文件
-- [ ] Worker 可重启、任务幂等
-- [ ] 数据库迁移可重复执行
-- [ ] 不把上传文件存本地磁盘，改用数据库或对象存储
-- [ ] 支持 SIGTERM 优雅退出
-- [ ] 时间统一按 UTC 存储，界面按用户时区展示
+- [x] 配置全部来自环境变量
+- [x] 提供 `/health` 和 `/ready`
+- [x] 日志输出到 stdout
+- [x] Web 无状态，不依赖本地文件
+- [x] Worker 可重启、任务幂等
+- [x] 数据库迁移可重复执行
+- [x] 不把上传文件存本地磁盘，改用数据库或对象存储
+- [x] 支持 SIGTERM 优雅退出
+- [x] 时间统一按 UTC 存储，界面按用户时区展示
 
 ---
 
@@ -465,7 +465,7 @@ pnpm typecheck
 - [x] 补充 test / build 脚本并接入 CI
 - [ ] 为公开仓库添加 LICENSE
 - [ ] 数据源授权与使用条款核对
-- [ ] 编写 Dockerfile 与本地 `docker-compose.yml`
+- [x] 编写 Dockerfile 与本地 `docker-compose.yml`（详见 [DEPLOY.md](./DEPLOY.md)）
 - [ ] 准备 staging / production 两台 Linux 机器
 - [ ] 手动部署一次 staging 并记录 runbook
 - [ ] 接入 GHCR 构建、staging 自动部署、production 手动批准

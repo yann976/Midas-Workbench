@@ -62,3 +62,12 @@ jobs:
           pnpm db:migrate
           pnpm test
           pnpm build
+
+      - name: Validate Docker Compose and build images
+        env:
+          POSTGRES_PASSWORD: ci-postgres-password
+          READ_DB_PASSWORD: ci-reader-password
+        run: |
+          docker compose config -q
+          docker build --target web -t midas-web:ci .
+          docker build --target worker -t midas-worker:ci .

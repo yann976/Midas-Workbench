@@ -1,4 +1,5 @@
-import { lbma } from "./lbma.js";
+import { lbma, launchOptions } from "./lbma.js";
+export { launchOptions };
 import { unzipSync } from "fflate";
 import { createHash } from "node:crypto";
 import { parse } from "csv-parse/sync";

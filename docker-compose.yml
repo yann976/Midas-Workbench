@@ -1,0 +1,73 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    command: ["postgres", "-c", "timezone=UTC"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-midas}
+      POSTGRES_USER: ${POSTGRES_USER:-midas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-midas} -d ${POSTGRES_DB:-midas}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      target: worker
+    image: midas-worker:${IMAGE_TAG:-local}
+    entrypoint: []
+    command: ["pnpm", "--filter", "@midas/db", "migrate"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-midas}:${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+      READ_DATABASE_URL: postgres://midas_reader:${READ_DB_PASSWORD:?请在 .env 中配置 READ_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      target: web
+    image: midas-web:${IMAGE_TAG:-local}
+    init: true
+    stop_grace_period: 15s
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3100}:3100"
+    environment:
+      READ_DATABASE_URL: postgres://midas_reader:${READ_DB_PASSWORD:?请在 .env 中配置 READ_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      target: worker
+    image: midas-worker:${IMAGE_TAG:-local}
+    init: true
+    stop_grace_period: 15s
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-midas}:${POSTGRES_PASSWORD:?请在 .env 中配置 POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-midas}
+      BROWSER_EXECUTABLE_PATH: /usr/bin/chromium
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  pgdata:

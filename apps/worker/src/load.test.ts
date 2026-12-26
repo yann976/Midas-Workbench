@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { download, load } from "./load.js";
+import { download, load, missingHistory } from "./load.js";
 import { connect, history } from "@midas/db";
 import { localSeries } from "./csv.js";
 it("上游超时退避重试三次", async () => {
@@ -47,6 +47,45 @@ it("导入保留原文，失败留痕且不改旧值", async () => {
     await q`delete from raw_payloads where run_id in (select id from ingestion_runs where series_id=${id})`;
     await q`delete from ingestion_runs where series_id=${id}`;
     await q`delete from series where id=${id}`;
+    await q.end();
+  }
+});
+
+it("启动补缺只返回尚未成功落库的历史序列", async () => {
+  const db = connect(process.env.DATABASE_URL);
+  const a = localSeries([
+    "gold",
+    "D",
+    "USD/oz",
+    "boot-a-" + crypto.randomUUID(),
+  ]);
+  const b = localSeries([
+    "gold",
+    "D",
+    "USD/oz",
+    "boot-b-" + crypto.randomUUID(),
+  ]);
+  const q = db.$client;
+  try {
+    expect((await missingHistory(db, [a, b])).map((s) => s.id)).toEqual([
+      a.id,
+      b.id,
+    ]);
+    await load(db, a, "test", async () => "Date,Value\n2020-01-01,1500");
+    await expect(
+      load(db, b, "test", async () => {
+        throw Error("boom");
+      }),
+    ).rejects.toThrow();
+    expect((await missingHistory(db, [a, b])).map((s) => s.id)).toEqual([b.id]);
+  } finally {
+    for (const id of [a.id, b.id]) {
+      await q`delete from observations where series_id=${id}`;
+      await q`delete from data_issues where run_id in (select id from ingestion_runs where series_id=${id})`;
+      await q`delete from raw_payloads where run_id in (select id from ingestion_runs where series_id=${id})`;
+      await q`delete from ingestion_runs where series_id=${id}`;
+      await q`delete from series where id=${id}`;
+    }
     await q.end();
   }
 });
